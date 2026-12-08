@@ -2136,35 +2136,70 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     };
   }
 
+  const TRACUUDON_URL = 'https://tracuudon.vn/';
+  const TRACUUDON_MULTI_URL = 'https://tracuudon.vn/?mode=multi';
+
   const CARRIERS = [
-    { id: 'SPX', name: 'SPX Express', url: c => `https://spx.vn/track?${encodeURIComponent(c)}` },
-    { id: 'GHN', name: 'GHN (Giao Hàng Nhanh)', url: c => `https://donhang.ghn.vn/?order_code=${encodeURIComponent(c)}` },
-    { id: 'GHTK', name: 'GHTK', url: c => `https://i.ghtk.vn/${encodeURIComponent(c)}` },
-    { id: 'JT', name: 'J&T Express', url: c => `https://jtexpress.vn/vi/tracking?type=track&billcode=${encodeURIComponent(c)}` },
-    { id: 'VTP', name: 'Viettel Post', url: c => `https://viettelpost.com.vn/tra-cuu-hanh-trinh-don/` },
-    { id: 'BEST', name: 'BEST Express', url: c => `https://best-inc.vn/track?bills=${encodeURIComponent(c)}` },
-    { id: 'NV', name: 'Ninja Van', url: c => `https://www.ninjavan.co/vi-vn/tracking?id=${encodeURIComponent(c)}` },
-    { id: 'OTHER', name: 'ĐVVC khác', url: c => `https://www.google.com/search?q=${encodeURIComponent('tra cứu vận đơn ' + c)}` }
+    { id: 'SPX', name: 'SPX Express', tracuudon: true, needsPhone: false, url: c => `https://spx.vn/track?${encodeURIComponent(c)}` },
+    { id: 'GHN', name: 'GHN (Giao Hàng Nhanh)', tracuudon: true, needsPhone: true, url: c => `https://donhang.ghn.vn/?order_code=${encodeURIComponent(c)}` },
+    { id: 'JT', name: 'J&T Express', tracuudon: true, needsPhone: true, url: c => `https://jtexpress.vn/vi/tracking?type=track&billcode=${encodeURIComponent(c)}` },
+    { id: 'VTP', name: 'Viettel Post', tracuudon: true, needsPhone: false, url: c => `https://viettelpost.com.vn/tra-cuu-hanh-trinh-don/` },
+    { id: 'BEST', name: 'BEST Express', tracuudon: true, needsPhone: false, url: c => `https://best-inc.vn/track?bills=${encodeURIComponent(c)}` },
+    { id: 'VNPOST', name: 'VNPost / EMS', tracuudon: true, needsPhone: false, url: c => `https://vietnampost.vn/vi/dinh-vi/buu-pham?key=${encodeURIComponent(c)}` },
+    { id: 'NTX', name: 'Nhất Tín Logistics', tracuudon: true, needsPhone: false, url: c => `https://ntlogistics.vn/tra-van-don.html?bill=${encodeURIComponent(c)}` },
+    { id: 'VXR', name: 'Gửi Hàng VeXeRe', tracuudon: true, needsPhone: false, url: () => TRACUUDON_URL },
+    { id: 'GHTK', name: 'GHTK (tra trực tiếp i.ghtk.vn)', tracuudon: false, needsPhone: false, url: c => `https://i.ghtk.vn/${encodeURIComponent(c)}` },
+    { id: 'NV', name: 'Ninja Van', tracuudon: false, needsPhone: false, url: c => `https://www.ninjavan.co/vi-vn/tracking?id=${encodeURIComponent(c)}` },
+    { id: 'OTHER', name: 'ĐVVC khác', tracuudon: true, needsPhone: false, url: () => TRACUUDON_URL }
   ];
 
   function detectCarrierFromCode(code) {
     const c = String(code || '').trim().toUpperCase();
     if (!c) return '';
-    if (c.startsWith('SPX') || c.startsWith('VN')) return 'SPX';
-    if (c.startsWith('GHN') || c.startsWith('GY') || c.startsWith('GA')) return 'GHN';
+    if (c.startsWith('SPX')) return 'SPX';
     if (c.startsWith('GHTK') || /^S\d{6,}/.test(c)) return 'GHTK';
-    if (c.startsWith('JT') || /^8\d{10,}/.test(c)) return 'JT';
-    if (c.startsWith('VTP') || /^\d{12,13}$/.test(c)) return 'VTP';
-    if (c.startsWith('BEST') || c.startsWith('848')) return 'BEST';
+    if (c.startsWith('GHN') || c.startsWith('VNGH') || /^G[A-Z0-9]{6,}$/.test(c)) return 'GHN';
+    if (c.startsWith('TTVN') || c.startsWith('BEST')) return 'BEST';
+    if (/^[A-Z]{2}\d{9}VN$/.test(c)) return 'VNPOST';
+    if (c.startsWith('JT') || c.startsWith('JNT') || /^8\d{11}$/.test(c)) return 'JT';
+    if (/^CP\d{11}$/.test(c)) return 'NTX';
+    if (c.startsWith('HL') || c.startsWith('YB')) return 'VXR';
+    if (c.startsWith('VTP') || /^\d{10,15}$/.test(c)) return 'VTP';
     if (c.startsWith('NV')) return 'NV';
     return 'OTHER';
+  }
+
+  function getCarrierObj(carrierId, trackingCode) {
+    const cid = carrierId || detectCarrierFromCode(trackingCode) || 'OTHER';
+    return CARRIERS.find(x => x.id === cid) || CARRIERS[CARRIERS.length - 1];
+  }
+
+  function formatTraCuuDonEntry(sample) {
+    const code = String((sample && sample.trackingCode) || '').trim();
+    const car = getCarrierObj(sample && sample.carrier, code);
+    const koc = sample ? getKocById(sample.kocId) : null;
+    const rawPhone = String((koc && koc.phone) || '').replace(/\D+/g, '');
+    let line = code;
+    if (code && car.needsPhone && rawPhone) {
+      const phonePart = car.id === 'JT' && rawPhone.length >= 4 ? rawPhone.slice(-4) : rawPhone;
+      line = `${code} ${phonePart}`;
+    }
+    return {
+      code,
+      line,
+      carrierId: car.id,
+      carrierName: car.name,
+      supported: !!car.tracuudon,
+      needsPhone: !!car.needsPhone,
+      hasPhone: !!rawPhone,
+      directUrl: code ? car.url(code) : ''
+    };
   }
 
   function getTrackingUrl(carrierId, trackingCode) {
     const code = String(trackingCode || '').trim();
     if (!code) return '';
-    const cid = carrierId || detectCarrierFromCode(code) || 'OTHER';
-    const car = CARRIERS.find(x => x.id === cid) || CARRIERS[CARRIERS.length - 1];
+    const car = getCarrierObj(carrierId, code);
     return car.url(code);
   }
 
@@ -2992,6 +3027,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </select>
         </div>
         <div class="filter-group">
+          <button class="btn btn-sm btn-success" onclick="openTraCuuDonBatchModal()" title="Tra cứu hàng loạt tới 50 vận đơn trên tracuudon.vn và đánh dấu Đã giao hoàn thành">
+            ${ico('truck', 14)} Tra đơn (tracuudon.vn)
+          </button>
           <button class="btn btn-sm btn-warning" onclick="openPartnerVideoCheckModal()" title="Đối chiếu lên video theo ID sản phẩm từ TikTok Shop Partner Center">
             ${ico('search', 14)} Check Video theo ID SP
           </button>
@@ -3045,6 +3083,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                   const pid = getEffectiveProductId(s);
                   const trackUrl = getTrackingUrl(s.carrier, s.trackingCode);
                   const carCode = getCarrierName(s.carrier, s.trackingCode);
+                  const tcdInfo = formatTraCuuDonEntry(s);
                   return `
                     <tr>
                       <td>
@@ -3069,10 +3108,11 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                       <td>
                         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
                           ${shippingBadge(s.shippingStatus)}
-                          ${s.trackingCode && trackUrl ? `<a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:1px 6px;font-size:11px" title="Tra cứu trực tiếp hành trình vận đơn">Tra ${esc(carCode || 'VĐ')} ${ico('external', 11)}</a>` : ''}
+                          ${s.trackingCode && tcdInfo.supported ? `<button type="button" class="prod-link-chip" style="padding:1px 6px;font-size:11px;border:none;cursor:pointer" onclick="openTraCuuDonSingle('${esc(s.id)}')" title="Copy mã vận đơn${tcdInfo.needsPhone ? ' + SĐT KOC' : ''} &amp; mở tracuudon.vn để xem đã giao chưa">tracuudon.vn ${ico('external', 11)}</button>` : ''}
+                          ${s.trackingCode && trackUrl && !tcdInfo.supported ? `<a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:1px 6px;font-size:11px" title="Hãng này tra trực tiếp tại trang hãng">Tra ${esc(carCode || 'VĐ')} ${ico('external', 11)}</a>` : ''}
                         </div>
                         <div class="cell-sub">
-                          ${s.trackingCode ? `<span style="cursor:pointer" title="Bấm để copy mã vận đơn" onclick="copyTextQuick('${esc(s.trackingCode)}','Đã copy mã vận đơn ${esc(s.trackingCode)}!')">VĐ: <b>${esc(s.trackingCode)}</b></span> · ` : ''}
+                          ${s.trackingCode ? `<span style="cursor:pointer" title="Bấm để copy mã vận đơn" onclick="copyTextQuick('${esc(tcdInfo.line)}','Đã copy ${esc(tcdInfo.line)}!')">VĐ: <b>${esc(s.trackingCode)}</b>${carCode ? ' (' + esc(carCode) + ')' : ''}</span> · ` : ''}
                           ${s.shippingStatus === 'received' && s.receivedDate ? 'Nhận: ' + fmtDate(s.receivedDate) : 'Gửi: ' + fmtDate(s.sentDate)}
                         </div>
                       </td>
@@ -3127,6 +3167,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
             const pid = getEffectiveProductId(s);
             const trackUrl = getTrackingUrl(s.carrier, s.trackingCode);
             const carCode = getCarrierName(s.carrier, s.trackingCode);
+            const tcdInfo = formatTraCuuDonEntry(s);
             return `
               <div class="m-card">
                 <div class="m-card-head">
@@ -3145,13 +3186,14 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                 </div>
                 <div class="m-card-grid">
                   <div class="m-card-kv"><span class="k">Trạng thái đơn</span><span class="v">${shippingBadge(s.shippingStatus)}</span></div>
-                  <div class="m-card-kv"><span class="k">Mã vận đơn</span><span class="v">${s.trackingCode ? `${esc(s.trackingCode)} ${trackUrl ? `<a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer">[Tra ${esc(carCode || 'VĐ')}]</a>` : ''}` : 'Chưa có'}</span></div>
+                  <div class="m-card-kv"><span class="k">Mã vận đơn</span><span class="v">${s.trackingCode ? `${esc(s.trackingCode)} ${tcdInfo.supported ? `<a href="javascript:void(0)" onclick="openTraCuuDonSingle('${esc(s.id)}')">[tracuudon.vn]</a>` : (trackUrl ? `<a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer">[Tra ${esc(carCode || 'VĐ')}]</a>` : '')}` : 'Chưa có'}</span></div>
                   <div class="m-card-kv"><span class="k">Partner Center</span><span class="v">${partnerStatusBadge(s, m)}</span></div>
                   <div class="m-card-kv"><span class="k">Tiến độ Video</span><span class="v num">${m.videosPosted}/${m.videosRequired} video</span></div>
                   <div class="m-card-kv"><span class="k">Hạn hoàn thành</span><span class="v num">${fmtDate(s.deadline)}</span></div>
                   <div class="m-card-kv"><span class="k">Phụ trách</span><span class="v">${esc(st ? st.name : '—')}</span></div>
                 </div>
                 <div class="m-card-actions">
+                  ${s.trackingCode && tcdInfo.supported ? `<button class="btn btn-sm" onclick="openTraCuuDonSingle('${esc(s.id)}')">${ico('truck', 14)} tracuudon.vn</button>` : ''}
                   ${!m.cancelled && s.shippingStatus !== 'received' ? `<button class="btn btn-sm btn-success" onclick="markSampleReceived('${esc(s.id)}')">${ico('check', 14)} Đã nhận</button>` : ''}
                   ${pid ? `<button class="btn btn-sm btn-warning" onclick="openPartnerCheckById('${esc(pid)}')">${ico('search', 14)} Check ID</button>` : ''}
                   ${!m.cancelled ? `<button class="btn btn-sm btn-primary" onclick="openVideoModal('${esc(s.id)}')">${ico('video', 14)} Video (${m.videosPosted}/${m.videosRequired})</button>` : ''}
@@ -7041,6 +7083,282 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     closeModal();
     renderApp();
     showToast(`Đã cập nhật hiệu quả đơn hàng B6 cho ${s.code}!`, 'success');
+  };
+
+  /* =========================================================================
+     14F. TRA CỨU GIAO HÀNG HOÀN THÀNH QUA TRACUUDON.VN
+     ========================================================================= */
+  let tcdParsedMatches = [];
+
+  window.openTraCuuDonSingle = function(sampleId) {
+    const s = getSampleById(sampleId);
+    if (!s || !s.trackingCode) {
+      showToast('Đơn này chưa có mã vận đơn.', 'warning');
+      return;
+    }
+    const info = formatTraCuuDonEntry(s);
+    if (!info.supported) {
+      if (info.directUrl) window.open(info.directUrl, '_blank', 'noopener,noreferrer');
+      showToast(`${info.carrierName} chưa tra trực tiếp trên tracuudon.vn — đã mở trang tra cứu riêng của hãng!`, 'info');
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(info.line).catch(() => {});
+    }
+    window.open(TRACUUDON_URL, '_blank', 'noopener,noreferrer');
+    if (info.needsPhone && !info.hasPhone) {
+      showToast(`Đã copy "${info.line}" & mở tracuudon.vn. Lưu ý: ${info.carrierId} cần dán thêm SĐT người nhận sau dấu cách (hồ sơ KOC này chưa có SĐT).`, 'warning');
+    } else {
+      showToast(`Đã copy "${info.line}" & mở tracuudon.vn — bấm Dán (Ctrl+V / Cmd+V) → Enter để xem đã giao hoàn thành chưa!`, 'success');
+    }
+  };
+
+  window.openTraCuuDonBatchModal = function() {
+    tcdParsedMatches = [];
+    const pendingTracked = db.samples.filter(s =>
+      s.trackingCode &&
+      String(s.trackingCode).trim() !== '' &&
+      s.shippingStatus !== 'received' &&
+      s.shippingStatus !== 'returned'
+    );
+    const supportedList = [];
+    const unsupportedList = [];
+    const missingPhoneList = [];
+
+    pendingTracked.forEach(s => {
+      const info = formatTraCuuDonEntry(s);
+      const koc = getKocById(s.kocId);
+      const pr = getProductById(s.productId);
+      const row = { s, info, koc, pr };
+      if (info.supported) {
+        supportedList.push(row);
+        if (info.needsPhone && !info.hasPhone) missingPhoneList.push(row);
+      } else {
+        unsupportedList.push(row);
+      }
+    });
+
+    const batchLines = supportedList.slice(0, 50).map(r => r.info.line).join('\n');
+
+    const body = `
+      <div style="background:var(--info-soft);border:1px solid var(--info-border);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;color:var(--text)">
+        <b>Quy trình kiểm tra đơn đã giao hoàn thành qua <a href="${TRACUUDON_URL}" target="_blank" rel="noopener noreferrer">tracuudon.vn</a>:</b><br>
+        1) Bấm <b>Copy tất cả mã &amp; Mở tracuudon.vn (Tra nhiều)</b> (tối đa 50 mã/lần, tự ghép sẵn SĐT cho GHN &amp; J&amp;T).<br>
+        2) Dán vào ô <b>Tra nhiều</b> trên tracuudon.vn → xem mốc mới nhất: <b>Đã giao</b> = giao hoàn thành, <b>Đang giao</b> / <b>Giao thất bại</b> / <b>Chuyển hoàn</b>.<br>
+        3) Quay lại đây bấm <b>Đã giao ✓</b> ngay trên từng đơn (hoặc dán kết quả copy từ tracuudon.vn vào ô bên dưới để tự lọc hàng loạt).
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">
+          <a href="${TRACUUDON_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">${ico('external', 12)} Mở tracuudon.vn (Tra 1 đơn)</a>
+          <a href="${TRACUUDON_MULTI_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">${ico('external', 12)} Mở tracuudon.vn (Tra nhiều)</a>
+        </div>
+      </div>
+
+      ${pendingTracked.length === 0 ? `
+        <div style="text-align:center;padding:24px 12px;border:1px dashed var(--border);border-radius:12px;margin-bottom:14px">
+          <div style="font-weight:700;margin-bottom:4px">Hiện không có đơn mẫu nào đang chờ giao có mã vận đơn</div>
+          <div style="font-size:12.5px;color:var(--text-3);margin-bottom:12px">Thêm đơn mẫu kèm Mã vận đơn (SPX, GHN, J&amp;T, Viettel Post, BEST, VNPost...) để gom tra hàng loạt trên tracuudon.vn.</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm btn-primary" onclick="closeModal();openSampleModal()">${ico('plus', 14)} Thêm đơn mẫu mới</button>
+            <a href="${TRACUUDON_MULTI_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success">${ico('external', 14)} Mở tracuudon.vn ngay</a>
+          </div>
+        </div>
+      ` : `
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <div>
+              <div style="font-weight:700;font-size:13.5px">Bước 1 · Danh sách mã đang giao hỗ trợ tracuudon.vn (${supportedList.length} đơn${supportedList.length > 50 ? ' · lấy 50 mã đầu' : ''})</div>
+              <div style="font-size:11.5px;color:var(--text-3)">Hỗ trợ 8 hãng: SPX, GHN, J&amp;T, Viettel Post, BEST, VNPost/EMS, Nhất Tín, VeXeRe</div>
+            </div>
+            ${supportedList.length > 0 ? `
+              <button type="button" class="btn btn-sm btn-success" onclick="copyAndOpenTraCuuDonMulti()">
+                ${ico('copy', 14)} Copy ${Math.min(50, supportedList.length)} mã &amp; Mở tracuudon.vn (Tra nhiều)
+              </button>
+            ` : ''}
+          </div>
+          ${supportedList.length > 0 ? `
+            <textarea class="form-control num" id="tcdBatchTextarea" rows="${Math.min(6, Math.max(2, supportedList.length))}" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">${esc(batchLines)}</textarea>
+          ` : `<div style="font-size:12.5px;color:var(--text-3)">Các đơn đang giao hiện thuộc GHTK / Ninja Van (xem mục link trực tiếp bên dưới).</div>`}
+          ${missingPhoneList.length > 0 ? `
+            <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--warning-soft);color:var(--warning);font-size:12px">
+              <b>Lưu ý GHN / J&amp;T:</b> Có <b>${missingPhoneList.length}</b> đơn (${missingPhoneList.map(r => esc(r.info.code)).join(', ')}) chưa có SĐT trong hồ sơ KOC — tracuudon.vn yêu cầu thêm SĐT (hoặc 4 số cuối) sau dấu cách để tra cứu.
+            </div>
+          ` : ''}
+          ${unsupportedList.length > 0 ? `
+            <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface-2);font-size:12px;color:var(--text-2)">
+              <b>Đơn GHTK / Ninja Van (${unsupportedList.length} đơn — tra trực tiếp trang hãng vì tracuudon.vn chưa hỗ trợ):</b>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">
+                ${unsupportedList.map(r => `<a href="${esc(r.info.directUrl)}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="font-size:11.5px">${esc(r.info.carrierId)}: ${esc(r.info.code)} ${ico('external', 11)}</a>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Bước 2A · Chấm nhanh trạng thái giao hàng (${pendingTracked.length} đơn chưa hoàn thành)</div>
+          <div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:8px">
+            <table class="data-table" style="font-size:12.5px">
+              <thead>
+                <tr>
+                  <th>Đơn / KOC</th>
+                  <th>Mã vận đơn</th>
+                  <th>Hiện tại</th>
+                  <th style="text-align:right">Cập nhật nhanh sau khi tra</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${pendingTracked.map(s => {
+                  const info = formatTraCuuDonEntry(s);
+                  const koc = getKocById(s.kocId);
+                  const pr = getProductById(s.productId);
+                  return `
+                    <tr>
+                      <td>
+                        <div style="font-weight:600">${esc(koc ? koc.name : '—')} <span style="font-weight:400;color:var(--text-3)">(${esc(s.code)})</span></div>
+                        <div class="cell-sub">${esc(pr ? pr.name : '—')}</div>
+                      </td>
+                      <td class="num">
+                        <div><b>${esc(info.code)}</b> <span class="tag">${esc(info.carrierId)}</span></div>
+                        <div class="cell-sub">${info.needsPhone ? (info.hasPhone ? 'Đã kèm SĐT' : '<span style="color:var(--warning)">Thiếu SĐT KOC</span>') : 'Không cần SĐT'}</div>
+                      </td>
+                      <td>${shippingBadge(s.shippingStatus)}</td>
+                      <td style="text-align:right;white-space:nowrap">
+                        <button type="button" class="btn btn-xs" onclick="openTraCuuDonSingle('${esc(s.id)}')" title="Mở tra đơn này">${ico('external', 11)} Tra</button>
+                        <button type="button" class="btn btn-xs btn-success" onclick="quickSetSampleShipping('${esc(s.id)}','received')" title="Đánh dấu Đã giao hoàn thành (bắt đầu tính hạn lên video)">${ico('check', 12)} Đã giao</button>
+                        <button type="button" class="btn btn-xs" onclick="quickSetSampleShipping('${esc(s.id)}','delivering')">Đang giao</button>
+                        <button type="button" class="btn btn-xs btn-warning" onclick="quickSetSampleShipping('${esc(s.id)}','issue')">Thất bại</button>
+                        <button type="button" class="btn btn-xs btn-danger" onclick="quickSetSampleShipping('${esc(s.id)}','returned')">Hoàn</button>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">Bước 2B · Hoặc dán kết quả copy từ tracuudon.vn để tự lọc hàng loạt</div>
+          <div style="font-size:12px;color:var(--text-3);margin-bottom:8px">Copy toàn bộ nội dung trang kết quả / Hộp đơn trên tracuudon.vn rồi dán vào đây — app sẽ tự tìm mã vận đơn nào có trạng thái <b>Đã giao</b>, <b>Đang giao</b>, <b>Giao thất bại</b> hay <b>Chuyển hoàn</b>.</div>
+          <textarea class="form-control" id="tcdPasteResult" rows="3" placeholder="VD: dán kết quả copy từ tracuudon.vn (có chứa mã vận đơn và dòng Đã giao / Đang giao / Chuyển hoàn)..."></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm btn-primary" onclick="parseTraCuuDonPaste()">${ico('search', 14)} Tự lọc trạng thái giao hàng</button>
+          </div>
+          <div id="tcdParseResults" style="margin-top:10px"></div>
+        </div>
+      `}
+    `;
+
+    const foot = `<button type="button" class="btn" onclick="closeModal()">Đóng</button>`;
+    openModal('Theo dõi & Xác nhận giao hàng hoàn thành (tracuudon.vn)', body, foot, true);
+  };
+
+  window.copyAndOpenTraCuuDonMulti = function() {
+    const ta = document.getElementById('tcdBatchTextarea');
+    const txt = ta ? ta.value.trim() : '';
+    if (!txt) {
+      showToast('Không có mã vận đơn để copy.', 'warning');
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    window.open(TRACUUDON_MULTI_URL, '_blank', 'noopener,noreferrer');
+    showToast('Đã copy danh sách mã & mở tracuudon.vn (Tra nhiều) — chỉ cần Dán vào ô rồi bấm Tra mã!', 'success');
+  };
+
+  window.quickSetSampleShipping = function(sampleId, newStatus) {
+    const s = getSampleById(sampleId);
+    if (!s) return;
+    s.shippingStatus = newStatus;
+    if (newStatus === 'received') {
+      s.qtyReceived = s.qtySent;
+      if (!s.receivedDate) s.receivedDate = todayStr();
+    } else if (newStatus === 'returned') {
+      s.qtyReceived = 0;
+    }
+    s.updatedAt = new Date().toISOString();
+    saveDB();
+    renderApp();
+    openTraCuuDonBatchModal();
+    const labels = { received: 'Đã giao hoàn thành', delivering: 'Đang giao tới KOC', issue: 'Giao thất bại / Sự cố', returned: 'Hoàn hàng' };
+    showToast(`Đã cập nhật ${s.code} → ${labels[newStatus] || newStatus}!`, newStatus === 'received' ? 'success' : 'info');
+  };
+
+  window.parseTraCuuDonPaste = function() {
+    const raw = (document.getElementById('tcdPasteResult')?.value || '').trim();
+    const outEl = document.getElementById('tcdParseResults');
+    if (!outEl) return;
+    if (!raw) {
+      outEl.innerHTML = `<div style="font-size:12.5px;color:var(--warning)">Hãy dán nội dung kết quả tra cứu từ tracuudon.vn trước.</div>`;
+      return;
+    }
+    const lower = raw.toLowerCase();
+    const trackedSamples = db.samples.filter(s => s.trackingCode && String(s.trackingCode).trim());
+    tcdParsedMatches = [];
+
+    trackedSamples.forEach(s => {
+      const code = String(s.trackingCode).trim();
+      const idx = lower.indexOf(code.toLowerCase());
+      if (idx === -1) return;
+      const snippet = lower.slice(Math.max(0, idx - 60), Math.min(lower.length, idx + code.length + 220));
+      let detectedStatus = '';
+      let detectedLabel = '';
+      if (/đã giao|giao thành công|giao hàng thành công|hoàn thành/.test(snippet)) {
+        detectedStatus = 'received';
+        detectedLabel = 'Đã giao hoàn thành';
+      } else if (/chuyển hoàn|hoàn hàng|trả hàng về|đã hoàn/.test(snippet)) {
+        detectedStatus = 'returned';
+        detectedLabel = 'Chuyển hoàn';
+      } else if (/giao thất bại|không liên lạc|thất bại/.test(snippet)) {
+        detectedStatus = 'issue';
+        detectedLabel = 'Giao thất bại';
+      } else if (/đang giao|phát hàng|shipper/.test(snippet)) {
+        detectedStatus = 'delivering';
+        detectedLabel = 'Đang giao tới KOC';
+      } else if (/trung chuyển|đã tiếp nhận|đang vận chuyển/.test(snippet)) {
+        detectedStatus = 'shipping';
+        detectedLabel = 'Đang vận chuyển';
+      }
+      if (detectedStatus && detectedStatus !== s.shippingStatus) {
+        const koc = getKocById(s.kocId);
+        tcdParsedMatches.push({ sampleId: s.id, code: s.code, trackingCode: code, kocName: koc ? koc.name : '—', detectedStatus, detectedLabel });
+      }
+    });
+
+    if (tcdParsedMatches.length === 0) {
+      outEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-3)">Chưa thấy thay đổi trạng thái mới nào khớp với mã vận đơn trong app. Bạn có thể bấm trực tiếp nút <b>Đã giao</b> ở bảng Bước 2A bên trên.</div>`;
+      return;
+    }
+    outEl.innerHTML = `
+      <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:10px 12px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">Phát hiện ${tcdParsedMatches.length} đơn có cập nhật trạng thái mới:</div>
+        <ul style="margin:0 0 10px 18px;padding:0;font-size:12.5px">
+          ${tcdParsedMatches.map(m => `<li><b>${esc(m.trackingCode)}</b> (${esc(m.kocName)} · ${esc(m.code)}) → <b>${esc(m.detectedLabel)}</b></li>`).join('')}
+        </ul>
+        <button type="button" class="btn btn-sm btn-success" onclick="applyTraCuuDonMatches()">${ico('check', 14)} Áp dụng tất cả (${tcdParsedMatches.length} đơn)</button>
+      </div>
+    `;
+  };
+
+  window.applyTraCuuDonMatches = function() {
+    if (!tcdParsedMatches.length) return;
+    const nowIso = new Date().toISOString();
+    let count = 0;
+    tcdParsedMatches.forEach(m => {
+      const s = getSampleById(m.sampleId);
+      if (!s) return;
+      s.shippingStatus = m.detectedStatus;
+      if (m.detectedStatus === 'received') {
+        s.qtyReceived = s.qtySent;
+        if (!s.receivedDate) s.receivedDate = todayStr();
+      } else if (m.detectedStatus === 'returned') {
+        s.qtyReceived = 0;
+      }
+      s.updatedAt = nowIso;
+      count++;
+    });
+    saveDB();
+    renderApp();
+    openTraCuuDonBatchModal();
+    showToast(`Đã cập nhật trạng thái giao hàng cho ${count} đơn từ tracuudon.vn!`, 'success');
   };
 
   /* =========================================================================
