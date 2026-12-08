@@ -2408,10 +2408,11 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     { id: 'dashboard', label: 'Tổng quan & B6', short: 'Tổng quan', icon: 'dashboard', sub: 'Toàn cảnh quy trình B1–B6, tiến độ KOC và đánh giá hiệu quả đơn hàng (GMV)' },
     { id: 'alerts', label: 'Nhắc nhở & Đôn đốc', short: 'Nhắc nhở', icon: 'bell', sub: 'Xử lý kịp thời các đơn quá hạn, sắp đến hạn và KOC chưa lên video' },
     { id: 'trends', label: 'B1–B2: Tìm & Chấm SP', short: 'Xu hướng', icon: 'flame', sub: 'Tìm kiếm sản phẩm TikTok (HH >10%, Ads >3%), chấm điểm 11 tiêu chí & 5 trụ cột' },
+    { id: 'tap', label: 'Kho Link TAP (Ưu tiên 1)', short: 'Link TAP', icon: 'sparkles', sub: 'Tra cứu trực tiếp từ Google Sheet File link TAP (tự cập nhật mới nhất) — Ưu tiên 1 gắn link TAP cho KOC' },
     { id: 'sourcing', label: 'B3: Xin mẫu Shop', short: 'Xin mẫu', icon: 'phone', sub: 'Liên hệ nhà bán hàng xin mẫu ngoài, theo dõi duyệt mẫu và chuyển sang phân bổ KOC' },
-    { id: 'samples', label: 'B4–B5: Đơn mẫu & Video', short: 'Mẫu SP', icon: 'box', sub: 'Phân bổ KOC, theo dõi mã vận đơn, đưa vào Partner và check video theo Product ID' },
-    { id: 'kocs', label: 'Hồ sơ KOC', short: 'KOC', icon: 'users', sub: 'Tiến độ riêng từng KOC, đánh giá hợp tác, hiệu quả đơn hàng và lịch sử chăm sóc' },
-    { id: 'products', label: 'Sản phẩm mẫu & B6', short: 'Sản phẩm', icon: 'tag', sub: 'Danh mục sản phẩm, xếp hạng B2 (A/B/C), tồn kho mẫu và hiệu quả đơn hàng B6' },
+    { id: 'samples', label: 'B4–B5: Đơn mẫu & Video', short: 'Mẫu SP', icon: 'box', sub: 'Phân bổ KOC, gắn Link TAP ưu tiên 1, theo dõi vận đơn & check video theo Product ID' },
+    { id: 'kocs', label: 'Hồ sơ KOC', short: 'KOC', icon: 'users', sub: 'Tiến độ riêng từng KOC, ghép sản phẩm TAP hợp tệp kênh và lịch sử chăm sóc' },
+    { id: 'products', label: 'Sản phẩm mẫu & B6', short: 'Sản phẩm', icon: 'tag', sub: 'Danh mục sản phẩm, Link TAP ưu tiên 1, xếp hạng B2 (A/B/C) và hiệu quả đơn hàng B6' },
     { id: 'staff', label: 'Nhân sự & Phân công', short: 'Nhân sự', icon: 'briefcase', sub: 'Phân công KOC rõ ràng và đo lường hiệu suất từng nhân sự' }
   ];
 
@@ -2454,6 +2455,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           badge = `<span class="nav-badge ${urgentCount === 0 ? 'muted' : ''}">${totalAlerts}</span>`;
         } else if (item.id === 'trends' && pendingTrends > 0) {
           badge = `<span class="nav-badge" style="background:var(--primary)">${pendingTrends}</span>`;
+        } else if (item.id === 'tap') {
+          const tapTotal = (typeof tapState !== 'undefined' && tapState.totalCatalog) ? tapState.totalCatalog : 0;
+          badge = `<span class="nav-badge" style="background:var(--success)">${tapTotal > 0 ? (tapTotal >= 1000 ? Math.round(tapTotal / 1000) + 'K+' : tapTotal) : 'LIVE'}</span>`;
         } else if (item.id === 'sourcing' && activeSourcing > 0) {
           badge = `<span class="nav-badge" style="background:var(--warning)">${activeSourcing}</span>`;
         } else if (item.id === 'samples') {
@@ -2484,7 +2488,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           ${badge}
         </button>`;
     }).join('') + `
-      <button class="bnav-item ${ui.view === 'sourcing' || ui.view === 'kocs' || ui.view === 'products' || ui.view === 'staff' ? 'active' : ''}" onclick="openMobileSidebar()">
+      <button class="bnav-item ${ui.view === 'tap' || ui.view === 'sourcing' || ui.view === 'kocs' || ui.view === 'products' || ui.view === 'staff' ? 'active' : ''}" onclick="openMobileSidebar()">
         ${ico('menu', 19)}
         <span>Thêm</span>
       </button>
@@ -2514,6 +2518,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     if (ui.view === 'dashboard') root.innerHTML = renderDashboard();
     else if (ui.view === 'alerts') root.innerHTML = renderAlertsView();
     else if (ui.view === 'trends') root.innerHTML = renderTrendsView();
+    else if (ui.view === 'tap') root.innerHTML = renderTapCatalogView();
     else if (ui.view === 'sourcing') root.innerHTML = renderSourcingView();
     else if (ui.view === 'samples') root.innerHTML = renderSamplesView();
     else if (ui.view === 'kocs') root.innerHTML = renderKocsView();
@@ -2530,6 +2535,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     if (opts && opts.staffId !== undefined) ui.globalStaffId = opts.staffId;
     closeMobileSidebar();
     renderApp();
+    if (viewId === 'tap' && typeof ensureTapLoaded === 'function') ensureTapLoaded();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -3081,6 +3087,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                   const st = getStaffById(s.staffId);
                   const pct = Math.min(100, Math.round((m.videosPosted / m.videosRequired) * 100));
                   const pid = getEffectiveProductId(s);
+                  const effTapLink = safeUrl(s.tapLink || (pr && pr.tapLink) || '');
+                  const effTapPct = s.tapCommPct || (pr && pr.tapCommPct) || '';
                   const trackUrl = getTrackingUrl(s.carrier, s.trackingCode);
                   const carCode = getCarrierName(s.carrier, s.trackingCode);
                   const tcdInfo = formatTraCuuDonEntry(s);
@@ -3088,15 +3096,20 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                     <tr>
                       <td>
                         <div class="prod-inline-cell">
-                          ${renderProductThumb(pr && pr.imageUrl, pr && pr.name, 'prod-thumb-sm', pr && pr.productUrl)}
+                          ${renderProductThumb(pr && pr.imageUrl, pr && pr.name, 'prod-thumb-sm', effTapLink || (pr && pr.productUrl))}
                           <div style="min-width:0">
                             <div class="cell-primary">
                               ${esc(pr ? pr.name : '—')}
-                              ${pr && safeUrl(pr.productUrl) ? ` <a href="${esc(safeUrl(pr.productUrl))}" target="_blank" rel="noopener noreferrer" title="Mở link sản phẩm">${ico('external', 12)}</a>` : ''}
+                              ${effTapLink
+                                ? ` <a href="${esc(effTapLink)}" target="_blank" rel="noopener noreferrer" title="Mở Link TAP (Ưu tiên 1)">${ico('external', 12)}</a>`
+                                : (pr && safeUrl(pr.productUrl) ? ` <a href="${esc(safeUrl(pr.productUrl))}" target="_blank" rel="noopener noreferrer" title="Mở link sản phẩm TikTok Shop (Ưu tiên 2)">${ico('external', 12)}</a>` : '')}
                             </div>
-                            <div class="cell-sub" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                            <div class="cell-sub" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px">
                               <span>${esc(s.code)}</span>
                               ${pid ? `<span class="tag num" style="cursor:pointer" title="Bấm để copy ID sản phẩm" onclick="copyTextQuick('${esc(pid)}','Đã copy ID sản phẩm ${esc(pid)}!')">ID: ${esc(pid)}</span>` : ''}
+                              ${effTapLink
+                                ? `<button type="button" class="badge badge-success" style="border:none;cursor:pointer;font-size:10.5px;padding:2px 6px" onclick="copyTextQuick('${esc(effTapLink)}','Đã copy Link TAP (Ưu tiên 1) gửi KOC!')" title="Ưu tiên 1: Bấm để copy Link TAP gửi KOC">Link TAP${effTapPct ? ' ' + esc(effTapPct) + '%' : ''} · Copy</button>`
+                                : (pid ? `<button type="button" class="badge badge-warning" style="border:none;cursor:pointer;font-size:10.5px;padding:2px 6px" onclick="quickLookupTapForSample('${esc(s.id)}')" title="Kiểm tra live xem ID sản phẩm này đã có trên File link TAP chưa">Chưa gắn TAP · Tra TAP</button>` : '')}
                             </div>
                           </div>
                         </div>
@@ -3440,7 +3453,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
             </div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0">
+        <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
+          <button class="btn btn-sm btn-success" onclick="openTapForKoc('${esc(koc.id)}')" title="Tìm sản phẩm TAP ưu tiên 1 hợp tệp kênh của KOC này">${ico('sparkles', 14)} Tìm SP TAP</button>
           <button class="btn btn-sm" onclick="openKocModal('${esc(koc.id)}')">${ico('edit', 14)} Sửa</button>
           <button class="btn btn-ghost btn-icon" onclick="closeDrawer()" aria-label="Đóng">&times;</button>
         </div>
@@ -3657,12 +3671,17 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                   <tr>
                     <td>
                       <div class="prod-inline-cell">
-                        ${renderProductThumb(p.imageUrl, p.name, 'prod-thumb-md', p.productUrl)}
+                        ${renderProductThumb(p.imageUrl, p.name, 'prod-thumb-md', safeUrl(p.tapLink) || p.productUrl)}
                         <div style="min-width:0">
                           <div class="cell-primary">${esc(p.name)}</div>
-                          <div class="cell-sub" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                          <div class="cell-sub" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
                             <span>${esc(p.sku)}</span>
-                            ${safeUrl(p.productUrl) ? `<a href="${esc(safeUrl(p.productUrl))}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:1px 6px;font-size:11px">Link SP ${ico('external', 11)}</a>` : ''}
+                            ${safeUrl(p.tapLink)
+                              ? `<span class="badge badge-success" style="font-size:10.5px;padding:1px 6px">Ưu tiên 1 · Link TAP${p.tapCommPct ? ' ' + esc(p.tapCommPct) + '%' : ''}</span>
+                                 <a href="${esc(safeUrl(p.tapLink))}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:1px 6px;font-size:11px">Mở TAP ${ico('external', 11)}</a>
+                                 <button type="button" class="btn btn-xs" style="padding:1px 6px;font-size:11px" onclick="copyTextQuick('${esc(safeUrl(p.tapLink))}','Đã copy Link TAP (Ưu tiên 1)!')">Copy TAP</button>`
+                              : `${safeUrl(p.productUrl) ? `<a href="${esc(safeUrl(p.productUrl))}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:1px 6px;font-size:11px">Link TikTok Shop (UT2) ${ico('external', 11)}</a>` : ''}
+                                 <button type="button" class="btn btn-xs btn-warning" style="padding:1px 6px;font-size:11px" onclick="quickLookupTapForProduct('${esc(p.id)}')" title="Kiểm tra xem sản phẩm này có trên File link TAP chưa">Tra TAP</button>`}
                             ${p.note ? `<span>· ${esc(p.note)}</span>` : ''}
                           </div>
                         </div>
@@ -3876,6 +3895,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const selProd = getProductById(selProductId);
     const selStaffId = s ? s.staffId : (selKoc && selKoc.staffId ? selKoc.staffId : (db.staff[0]?.id || ''));
     const autoPid = s ? getEffectiveProductId(s) : (extractTikTokProductId(selProd && selProd.sku) || extractTikTokProductId(selProd && selProd.productUrl) || '');
+    const autoTapLink = s ? (s.tapLink || (selProd && selProd.tapLink) || '') : ((selProd && selProd.tapLink) || '');
+    const autoLinkSource = s ? (s.linkSource || (autoTapLink ? 'tap' : 'tiktok_shop')) : (autoTapLink ? 'tap' : 'tiktok_shop');
+    const autoTapComm = s ? (s.tapCommPct || (selProd && selProd.tapCommPct) || '') : ((selProd && selProd.tapCommPct) || '');
     const defaultPartnerStatus = s ? (s.partnerStatus || 'not_added') : (autoPid ? 'in_partner' : 'not_added');
     const selCarrier = s ? (s.carrier || detectCarrierFromCode(s.trackingCode) || 'SPX') : 'SPX';
 
@@ -3909,8 +3931,31 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">ID sản phẩm TikTok (dùng để check video Partner)</label>
-          <input class="form-control num" name="tiktokProductId" id="sampleFormTikTokPid" placeholder="VD: 1729716416812582998" value="${esc(autoPid)}">
+          <label class="form-label">ID sản phẩm TikTok (dùng check TAP &amp; Partner)</label>
+          <div style="display:flex;gap:6px">
+            <input class="form-control num" name="tiktokProductId" id="sampleFormTikTokPid" placeholder="VD: 1729716416812582998" value="${esc(autoPid)}">
+            <button type="button" class="btn btn-xs btn-success" style="white-space:nowrap" onclick="checkFormPidOnTap('sample')" title="Kiểm tra live trên File link TAP">${ico('sparkles', 12)} Tra TAP</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nguồn link gắn cho KOC</label>
+          <select class="form-control" name="linkSource" id="sampleFormLinkSource" onchange="refreshTapRuleWarning('sample')">
+            <option value="tap" ${autoLinkSource === 'tap' ? 'selected' : ''}>Ưu tiên 1: Link TAP (Tối ưu hoa hồng)</option>
+            <option value="tiktok_shop" ${autoLinkSource === 'tiktok_shop' ? 'selected' : ''}>Ưu tiên 2: Link TikTok Shop (chỉ khi TAP không có)</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Link TAP gắn cho KOC (Ưu tiên 1)</label>
+          <div style="display:flex;gap:6px">
+            <input class="form-control" name="tapLink" id="sampleFormTapLink" placeholder="https://affiliate.tiktok.com/api/v1/share/..." value="${esc(autoTapLink)}" oninput="refreshTapRuleWarning('sample')">
+            <input type="number" step="0.1" min="0" class="form-control" style="max-width:110px" name="tapCommPct" id="sampleFormTapComm" placeholder="HH %" value="${esc(autoTapComm)}" title="Hoa hồng link TAP cho KOC (%)">
+          </div>
+          <div id="sampleTapCheckStatus" style="font-size:12px;margin-top:4px;color:var(--text-3)">
+            ${autoTapLink ? `<span style="color:var(--success);font-weight:600">✓ Đã gắn Link TAP (Ưu tiên 1)${autoTapComm ? ' · HH TAP KOC: ' + esc(autoTapComm) + '%' : ''}</span>` : 'Bấm "Tra TAP" cạnh ID sản phẩm để tự lấy Link TAP mới nhất từ Google Sheet.'}
+          </div>
+          <div id="sampleTapRuleWarn" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--danger-soft);color:var(--danger);font-size:12px;font-weight:600">
+            ⚠️ Nguyên tắc bắt buộc: Sản phẩm này ĐÃ CÓ LINK TAP — KHÔNG gắn link TikTok Shop thường khi đã có link TAP!
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Trạng thái Partner Center</label>
@@ -3994,8 +4039,15 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const pid = extractTikTokProductId(pr && pr.sku) || extractTikTokProductId(pr && pr.productUrl) || '';
     const pidInp = document.getElementById('sampleFormTikTokPid');
     const pSel = document.getElementById('sampleFormPartnerStatus');
+    const tapInp = document.getElementById('sampleFormTapLink');
+    const tapCommInp = document.getElementById('sampleFormTapComm');
+    const lsSel = document.getElementById('sampleFormLinkSource');
     if (pidInp) pidInp.value = pid;
     if (pSel && pid && pSel.value === 'not_added') pSel.value = 'in_partner';
+    if (tapInp) tapInp.value = (pr && pr.tapLink) || '';
+    if (tapCommInp) tapCommInp.value = (pr && pr.tapCommPct) || '';
+    if (lsSel) lsSel.value = (pr && pr.tapLink) ? 'tap' : 'tiktok_shop';
+    refreshTapRuleWarning('sample');
   };
 
   window.onTrackingCodeInput = function(val) {
@@ -4029,6 +4081,14 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const sourceType = f.sourceType ? f.sourceType.value : 'external';
     const tiktokProductId = f.tiktokProductId ? (extractTikTokProductId(f.tiktokProductId.value) || f.tiktokProductId.value.trim()) : '';
     const partnerStatus = f.partnerStatus ? f.partnerStatus.value : 'not_added';
+    const tapLink = f.tapLink ? f.tapLink.value.trim() : '';
+    const tapCommPct = f.tapCommPct && f.tapCommPct.value !== '' ? Number(f.tapCommPct.value) : null;
+    let linkSource = f.linkSource ? f.linkSource.value : (tapLink ? 'tap' : 'tiktok_shop');
+    if (tapLink && linkSource === 'tiktok_shop') {
+      if (confirm('Sản phẩm này ĐÃ CÓ LINK TAP (Ưu tiên 1). Theo nguyên tắc bắt buộc, không dùng link TikTok Shop khi đã có trên TAP.\n\nBấm OK để chuyển về Ưu tiên 1: Link TAP.')) {
+        linkSource = 'tap';
+      }
+    }
 
     if (sampleId) {
       const s = getSampleById(sampleId);
@@ -4040,6 +4100,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       s.staffId = f.staffId.value;
       s.tiktokProductId = tiktokProductId;
       s.partnerStatus = partnerStatus;
+      s.linkSource = linkSource;
+      s.tapLink = tapLink;
+      s.tapCommPct = tapCommPct;
       s.carrier = carrier;
       s.qtySent = qtySent;
       s.qtyReceived = qtyReceived;
@@ -4063,6 +4126,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         staffId: f.staffId.value,
         tiktokProductId,
         partnerStatus,
+        linkSource,
+        tapLink,
+        tapCommPct,
         carrier,
         qtySent,
         qtyReceived,
@@ -4601,19 +4667,24 @@ textarea.form-control { resize: vertical; min-height: 76px; }
   /* --- Product Modal --- */
   window.openProductModal = function(productId) {
     const p = productId ? getProductById(productId) : null;
+    const curTapLink = p ? (p.tapLink || '') : '';
+    const curLinkSource = p ? (p.linkSource || (curTapLink ? 'tap' : 'tiktok_shop')) : 'tap';
     const body = `
       <form id="productForm" class="form-grid" onsubmit="saveProductForm(event, '${esc(productId || '')}')">
         <div class="form-group">
-          <label class="form-label">Mã SKU <span class="req">*</span></label>
-          <input class="form-control" name="sku" required value="${esc(p ? p.sku : '')}" placeholder="VD: MP-SRM-01">
+          <label class="form-label">Mã SKU / ID SP TikTok <span class="req">*</span></label>
+          <div style="display:flex;gap:6px">
+            <input class="form-control" name="sku" id="prodFormSku" required value="${esc(p ? p.sku : '')}" placeholder="VD: 1729716416812582998">
+            <button type="button" class="btn btn-xs btn-success" style="white-space:nowrap" onclick="checkFormPidOnTap('product')" title="Tra live trong File link TAP xem sản phẩm có link TAP chưa">${ico('sparkles', 12)} Tra TAP</button>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Danh mục</label>
-          <input class="form-control" name="category" value="${esc(p ? p.category : 'Mỹ phẩm')}" placeholder="Mỹ phẩm, Gia dụng...">
+          <input class="form-control" name="category" value="${esc(p ? p.category : 'Mỹ phẩm')}" placeholder="Mỹ phẩm, Gia dụng, Thời trang...">
         </div>
         <div class="form-group full">
           <label class="form-label">Tên sản phẩm <span class="req">*</span></label>
-          <input class="form-control" name="name" required value="${esc(p ? p.name : '')}" placeholder="VD: Serum Phục Hồi B5 30ml">
+          <input class="form-control" name="name" id="prodFormName" required value="${esc(p ? p.name : '')}" placeholder="VD: Serum Phục Hồi B5 30ml">
         </div>
         <div class="form-group">
           <label class="form-label">Giá trị sản phẩm (VNĐ)</label>
@@ -4627,13 +4698,38 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           <label class="form-label">Đơn vị tính</label>
           <input class="form-control" name="unit" value="${esc(p ? p.unit : 'mẫu')}" placeholder="chai, hộp, chiếc...">
         </div>
+        <div class="form-group">
+          <label class="form-label">Nguồn link ưu tiên cho KOC</label>
+          <select class="form-control" name="linkSource" id="prodFormLinkSource" onchange="refreshTapRuleWarning('product')">
+            <option value="tap" ${curLinkSource === 'tap' ? 'selected' : ''}>Ưu tiên 1: Link TAP (Tối ưu hoa hồng)</option>
+            <option value="tiktok_shop" ${curLinkSource === 'tiktok_shop' ? 'selected' : ''}>Ưu tiên 2: Link TikTok Shop (chỉ khi TAP chưa có)</option>
+          </select>
+        </div>
         <div class="form-group full">
-          <label class="form-label">Link sản phẩm (TikTok Shop)</label>
-          <input class="form-control" name="productUrl" value="${esc(p ? (p.productUrl || '') : '')}" placeholder="https://shop.tiktok.com/view/product/...">
+          <label class="form-label">Link TAP tăng hoa hồng (Ưu tiên 1)</label>
+          <input class="form-control" name="tapLink" id="prodFormTapLink" value="${esc(curTapLink)}" placeholder="https://affiliate.tiktok.com/api/v1/share/..." oninput="refreshTapRuleWarning('product')">
+          <div id="prodTapCheckStatus" style="font-size:12px;margin-top:4px;color:var(--text-3)">
+            ${curTapLink ? `<span style="color:var(--success);font-weight:600">✓ Đã gắn Link TAP (Ưu tiên 1)${p && p.tapCommPct ? ' · HH TAP KOC: ' + esc(p.tapCommPct) + '%' : ''}${p && p.tapCampaign ? ' · ' + esc(p.tapCampaign) : ''}</span>` : 'Bấm "Tra TAP" để tự kiểm tra trực tiếp trên Google Sheet File link TAP (cập nhật live).'}
+          </div>
+          <div id="prodTapRuleWarn" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--danger-soft);color:var(--danger);font-size:12px;font-weight:600">
+            ⚠️ Nguyên tắc bắt buộc: Sản phẩm này ĐÃ CÓ LINK TAP — KHÔNG dùng Link TikTok Shop trực tiếp khi đã có trên TAP!
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">HH Link TAP cho KOC (%)</label>
+          <input type="number" step="0.1" min="0" class="form-control" name="tapCommPct" id="prodFormTapComm" value="${p && p.tapCommPct ? esc(p.tapCommPct) : ''}" placeholder="VD: 12">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Chiến dịch TAP</label>
+          <input class="form-control" name="tapCampaign" id="prodFormTapCamp" value="${esc(p ? (p.tapCampaign || '') : '')}" placeholder="VD: TAP PHS GROUP 2">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Link TikTok Shop (Ưu tiên 2 — chỉ dùng khi TAP không có)</label>
+          <input class="form-control" name="productUrl" id="prodFormUrl" value="${esc(p ? (p.productUrl || '') : '')}" placeholder="https://shop.tiktok.com/view/product/...">
         </div>
         <div class="form-group full">
           <label class="form-label">Link hình ảnh sản phẩm</label>
-          <input class="form-control" name="imageUrl" value="${esc(p ? (p.imageUrl || '') : '')}" placeholder="https://... (URL ảnh đại diện sản phẩm)">
+          <input class="form-control" name="imageUrl" id="prodFormImg" value="${esc(p ? (p.imageUrl || '') : '')}" placeholder="https://... (URL ảnh đại diện sản phẩm)">
         </div>
         <div class="form-group full">
           <label class="form-label">Ghi chú sản phẩm / Brief nhanh</label>
@@ -4645,12 +4741,22 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       <button type="button" class="btn" onclick="closeModal()">Hủy</button>
       <button type="submit" form="productForm" class="btn btn-primary">${p ? 'Lưu thay đổi' : 'Thêm sản phẩm'}</button>
     `;
-    openModal(p ? `Sửa sản phẩm — ${p.name}` : 'Thêm sản phẩm mẫu mới', body, foot);
+    openModal(p ? `Sửa sản phẩm — ${p.name}` : 'Thêm sản phẩm mẫu mới', body, foot, true);
+    setTimeout(() => refreshTapRuleWarning('product'), 0);
   };
 
   window.saveProductForm = function(e, productId) {
     e.preventDefault();
     const f = e.target;
+    const tapLink = f.tapLink ? f.tapLink.value.trim() : '';
+    let linkSource = f.linkSource ? f.linkSource.value : (tapLink ? 'tap' : 'tiktok_shop');
+    if (tapLink && linkSource === 'tiktok_shop') {
+      if (!confirm('Sản phẩm này ĐÃ CÓ LINK TAP (Ưu tiên 1). Theo nguyên tắc bắt buộc, không sử dụng link TikTok Shop khi đã có trên TAP (trừ trường hợp TAP thấp hơn cộng tác mở).\n\nBấm OK để tự chuyển về Ưu tiên 1: Link TAP, hoặc Cancel để giữ nguyên.')) {
+        // user explicitly chose to keep tiktok_shop override
+      } else {
+        linkSource = 'tap';
+      }
+    }
     const payload = {
       sku: f.sku.value.trim(),
       name: f.name.value.trim(),
@@ -4658,6 +4764,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       price: Math.max(0, Number(f.price.value) || 0),
       stock: Math.max(0, Number(f.stock.value) || 0),
       unit: f.unit.value.trim() || 'mẫu',
+      linkSource,
+      tapLink,
+      tapCommPct: f.tapCommPct && f.tapCommPct.value !== '' ? Number(f.tapCommPct.value) : null,
+      tapCampaign: f.tapCampaign ? f.tapCampaign.value.trim() : '',
       productUrl: f.productUrl ? f.productUrl.value.trim() : '',
       imageUrl: f.imageUrl ? f.imageUrl.value.trim() : '',
       note: f.note.value.trim(),
@@ -5387,6 +5497,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </div>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-success" onclick="checkTrendsAgainstTap(true)" ${typeof tapState !== 'undefined' && tapState.checkingTrends ? 'disabled' : ''} title="Đối chiếu trực tiếp danh sách sản phẩm này với Google Sheet File link TAP (Ưu tiên 1)">
+            ${ico('sparkles', 14)} ${typeof tapState !== 'undefined' && tapState.checkingTrends ? 'Đang quét TAP...' : 'Quét Link TAP (Ưu tiên 1)'}
+          </button>
           <button class="btn btn-sm" onclick="fetchTrendsFeed(true)" ${ui.trendLoading ? 'disabled' : ''}>
             ${ico('refresh', 14)} ${ui.trendLoading ? 'Đang tải...' : 'Tải bản mới nhất'}
           </button>
@@ -5424,8 +5537,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const scoreCls = displayScore >= 85 ? '' : 'mid';
     const isPick = it.type === 'sample_pick';
     const link = safeUrl(it.productUrl);
-    const baseComm = (ev && ev.baseCommPct !== undefined && ev.baseCommPct !== '') ? Number(ev.baseCommPct) : (Number(it.commissionPct) || 0);
-    const adsComm = (ev && ev.adsCommPct !== undefined && ev.adsCommPct !== '') ? Number(ev.adsCommPct) : (it.shopAdsPct !== null && it.shopAdsPct !== undefined ? Number(it.shopAdsPct) : null);
+    const pid = extractTikTokProductId(it.sku) || extractTikTokProductId(it.productUrl) || '';
+    const tapMatch = (pid && typeof tapState !== 'undefined' && tapState.pidCache) ? tapState.pidCache[pid] : null;
+    const baseComm = (ev && ev.baseCommPct !== undefined && ev.baseCommPct !== '') ? Number(ev.baseCommPct) : (tapMatch && tapMatch.tapPct !== null ? tapMatch.tapPct : (Number(it.commissionPct) || 0));
+    const adsComm = (ev && ev.adsCommPct !== undefined && ev.adsCommPct !== '') ? Number(ev.adsCommPct) : (tapMatch && tapMatch.adsPct !== null ? tapMatch.adsPct : (it.shopAdsPct !== null && it.shopAdsPct !== undefined ? Number(it.shopAdsPct) : null));
     const baseOk = baseComm > 10;
     const adsOk = adsComm !== null && adsComm > 3;
 
@@ -5434,6 +5549,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       const gCls = ev.grade === 'A' ? 'badge-success' : ev.grade === 'B' ? 'badge-warning' : 'badge-danger';
       evalBadge = `<span class="badge ${gCls}">B2: Hạng ${ev.grade} (${ev.passedCount}/11)</span>`;
     }
+    const tapBadge = tapMatch
+      ? `<span class="badge badge-success" title="${esc(tapMatch.campaign || 'TAP PHS GROUP')}">✓ Ưu tiên 1 · Có Link TAP (${tapMatch.tapPct !== null ? tapMatch.tapPct + '%' : 'TAP'})</span>`
+      : '';
 
     return `
       <div class="trend-card ${status}">
@@ -5443,30 +5561,48 @@ textarea.form-control { resize: vertical; min-height: 76px; }
               ${ico(isPick ? 'sparkles' : 'flame', 12)} ${isPick ? 'Gợi ý nhập mẫu KOC' : 'Bán chạy / Tăng trưởng'}
             </span>
             <span class="tag">${esc(it.category || 'Đa ngành')}</span>
+            ${tapBadge}
             ${evalBadge}
           </div>
           <span class="trend-score num ${scoreCls}" title="Điểm đánh giá tổng hợp">${displayScore}/100</span>
         </div>
 
         <div class="trend-prod-head">
-          ${renderProductThumb(it.imageUrl, it.name, 'prod-thumb-lg', it.productUrl)}
+          ${renderProductThumb(it.imageUrl, it.name, 'prod-thumb-lg', (tapMatch && safeUrl(tapMatch.tapLink)) || it.productUrl)}
           <div style="min-width:0;flex:1">
             <div style="font-weight:700;font-size:14.5px;line-height:1.35">
-              ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(it.name)}</a>` : esc(it.name)}
+              ${(tapMatch && safeUrl(tapMatch.tapLink))
+                ? `<a href="${esc(safeUrl(tapMatch.tapLink))}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(it.name)}</a>`
+                : (link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(it.name)}</a>` : esc(it.name))}
             </div>
             <div class="cell-sub" style="margin-top:4px">
               ${it.shopName ? `<b>${esc(it.shopName)}</b> · ` : ''}ID: ${esc(it.sku || '—')} · ${fmtDate(it.date)} (${esc(it.slot || '08:00')})
             </div>
-            ${link ? `
+            ${tapMatch && safeUrl(tapMatch.tapLink) ? `
+              <div class="trend-link-bar" style="margin-top:7px">
+                <a href="${esc(safeUrl(tapMatch.tapLink))}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-success">
+                  ${ico('external', 12)} Mở Link TAP (Ưu tiên 1)
+                </a>
+                <button type="button" class="btn btn-xs btn-success" onclick="copyTextQuick('${esc(safeUrl(tapMatch.tapLink))}', 'Đã copy Link TAP (Ưu tiên 1) gửi KOC!')">
+                  ${ico('copy', 12)} Copy Link TAP
+                </button>
+                <button type="button" class="btn btn-xs btn-primary" onclick="openAttachTapToKocModal('${esc(pid)}')">
+                  Gắn cho KOC
+                </button>
+              </div>
+              <div style="font-size:11px;color:var(--success);margin-top:4px">
+                Chiến dịch: <b>${esc(tapMatch.campaign || 'TAP PHS')}</b>${tapMatch.openPct !== null && tapMatch.tapPct !== null ? ` · TAP ${tapMatch.tapPct}% vs Mở ${tapMatch.openPct}%` : ''} (Không dùng link TikTok Shop thường!)
+              </div>
+            ` : (link ? `
               <div class="trend-link-bar" style="margin-top:7px">
                 <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="prod-link-chip">
-                  ${ico('external', 12)} Mở trên TikTok Shop
+                  ${ico('external', 12)} Mở trên TikTok Shop (UT2)
                 </a>
                 <button type="button" class="btn btn-xs" onclick="copyTextQuick('${esc(link)}', 'Đã sao chép link sản phẩm TikTok Shop!')">
                   ${ico('copy', 12)} Copy link SP
                 </button>
               </div>
-            ` : ''}
+            ` : '')}
           </div>
         </div>
 
@@ -7359,6 +7495,779 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     renderApp();
     openTraCuuDonBatchModal();
     showToast(`Đã cập nhật trạng thái giao hàng cho ${count} đơn từ tracuudon.vn!`, 'success');
+  };
+
+  /* =========================================================================
+     14G. KHO LINK TAP LIVE & QUY TẮC ƯU TIÊN 1 (GOOGLE SHEET FILE LINK TAP)
+     ========================================================================= */
+  const TAP_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1aGCYH2RzoqvqZMa_AvWYircXws3zUUuSkwmEUnqLnfs/edit';
+
+  const tapState = {
+    loading: false,
+    checkingTrends: false,
+    error: '',
+    totalCatalog: 0,
+    totalMatched: 0,
+    items: [],
+    campaigns: [],
+    lastLoadedAt: '',
+    q: '',
+    campaign: '',
+    preset: 'b1_strict', // b1_strict (>10 & ads>3) | tap10 (>10) | tap15 (>=15) | all
+    onlyBetter: true,
+    sort: 'tap_desc',
+    offset: 0,
+    limit: 30,
+    targetKocId: '',
+    pidCache: {}
+  };
+
+  function getTapPresetParams() {
+    if (tapState.preset === 'b1_strict') return { minTap: 10, minAds: 3 };
+    if (tapState.preset === 'tap15') return { minTap: 14.99, minAds: '' };
+    if (tapState.preset === 'tap10') return { minTap: 10, minAds: '' };
+    return { minTap: '', minAds: '' };
+  }
+
+  function callTapApi(params) {
+    const cfg = loadSyncCfg();
+    if (!safeUrl(cfg.url) || !cfg.key) {
+      return Promise.reject(new Error('Chưa kết nối Cloud Sync (KOC Hub Cloud Sync). Bấm "Cài đặt Đồng bộ" để kích hoạt tra cứu live từ File link TAP.'));
+    }
+    const qs = new URLSearchParams(Object.assign({ key: cfg.key }, params));
+    return fetch(`${cfg.url}?${qs.toString()}`, { method: 'GET', cache: 'no-store' })
+      .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(json => {
+        if (!json || !json.ok) throw new Error((json && json.error) || 'Lỗi phản hồi từ File link TAP');
+        return json;
+      });
+  }
+
+  window.ensureTapLoaded = function() {
+    if (tapState.loading) return;
+    if (!tapState.lastLoadedAt && isCloudSyncReady()) {
+      searchTapCatalog(true);
+    }
+  };
+
+  window.searchTapCatalog = function(resetOffset) {
+    if (resetOffset) tapState.offset = 0;
+    const qInp = document.getElementById('tapSearchInput');
+    if (qInp) tapState.q = qInp.value.trim();
+
+    if (!isCloudSyncReady()) {
+      tapState.error = 'Chưa bật kết nối Cloud Sync để đọc live Google Sheet File link TAP.';
+      renderApp();
+      return;
+    }
+
+    tapState.loading = true;
+    tapState.error = '';
+    if (ui.view === 'tap') renderApp();
+
+    const pr = getTapPresetParams();
+    const params = {
+      action: 'tap_search',
+      q: tapState.q,
+      campaign: tapState.campaign,
+      minTap: pr.minTap,
+      minAds: pr.minAds,
+      onlyBetter: tapState.onlyBetter ? '1' : '0',
+      sort: tapState.sort,
+      limit: tapState.limit,
+      offset: tapState.offset
+    };
+
+    callTapApi(params)
+      .then(res => {
+        tapState.loading = false;
+        tapState.totalCatalog = res.totalCatalog || 0;
+        tapState.totalMatched = res.totalMatched || 0;
+        tapState.items = res.items || [];
+        if (Array.isArray(res.campaigns) && res.campaigns.length > 0) tapState.campaigns = res.campaigns;
+        tapState.lastLoadedAt = new Date().toISOString();
+        tapState.items.forEach(it => {
+          if (it && it.pid) tapState.pidCache[it.pid] = it;
+        });
+        renderApp();
+      })
+      .catch(err => {
+        tapState.loading = false;
+        tapState.error = String(err.message || err);
+        renderApp();
+      });
+  };
+
+  window.setTapFilter = function(key, val) {
+    tapState[key] = val;
+    searchTapCatalog(true);
+  };
+
+  window.toggleTapOnlyBetter = function(checked) {
+    tapState.onlyBetter = !!checked;
+    searchTapCatalog(true);
+  };
+
+  window.pageTapCatalog = function(delta) {
+    const next = Math.max(0, tapState.offset + delta * tapState.limit);
+    if (next >= tapState.totalMatched) return;
+    tapState.offset = next;
+    searchTapCatalog(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  function suggestTapQueryForKoc(koc) {
+    if (!koc) return { q: '', campaign: '' };
+    const hay = `${koc.niche || ''} ${koc.note || ''}`.toLowerCase();
+    if (/thời trang nữ|vay|váy|áo nữ|fashion/.test(hay)) return { q: '', campaign: 'TAP THỜI TRANG NỮ PHS GROUP (OPEN)' };
+    if (/thời trang nam|nam/.test(hay)) return { q: '', campaign: 'TAP THỜI TRANG NAM PHS GROUP (OPEN)' };
+    if (/giày|dép/.test(hay)) return { q: '', campaign: 'TAP GIÀY- DÉP PHS GROUP (OPEN)' };
+    if (/gia dụng|nhà cửa|home|decor|chăn ga/.test(hay)) return { q: '', campaign: 'TAP GIA DỤNG PHS GROUP (OPEN)' };
+    if (/đồ ăn|ăn vặt|thực phẩm|food/.test(hay)) return { q: '', campaign: 'TAP ĐỒ ĂN PHS GROUP (OPEN )' };
+    if (/điện tử|công nghệ|phụ kiện/.test(hay)) return { q: '', campaign: 'TAP ĐỒ ĐIỆN TỬ PHS GROUP (OPEN)' };
+    if (/mỹ phẩm|skincare|beauty|làm đẹp|son|kem/.test(hay)) return { q: 'kem', campaign: '' };
+    return { q: '', campaign: '' };
+  }
+
+  window.setTapTargetKoc = function(kocId, autoSuggest) {
+    tapState.targetKocId = kocId || '';
+    if (autoSuggest && kocId) {
+      const koc = getKocById(kocId);
+      const sug = suggestTapQueryForKoc(koc);
+      tapState.campaign = sug.campaign;
+      tapState.q = sug.q;
+      searchTapCatalog(true);
+      return;
+    }
+    renderApp();
+  };
+
+  window.openTapForKoc = function(kocId) {
+    closeDrawer();
+    tapState.targetKocId = kocId || '';
+    const koc = getKocById(kocId);
+    const sug = suggestTapQueryForKoc(koc);
+    tapState.campaign = sug.campaign;
+    tapState.q = sug.q;
+    ui.view = 'tap';
+    renderApp();
+    searchTapCatalog(true);
+  };
+
+  function renderTapCatalogView() {
+    const syncReady = isCloudSyncReady();
+    const targetKoc = tapState.targetKocId ? getKocById(tapState.targetKocId) : null;
+    const fromIdx = tapState.totalMatched === 0 ? 0 : tapState.offset + 1;
+    const toIdx = Math.min(tapState.totalMatched, tapState.offset + tapState.items.length);
+
+    return `
+      <div class="trend-banner" style="background:linear-gradient(135deg,var(--success-soft),var(--surface));border-color:var(--success-border)">
+        <div style="min-width:260px;flex:1">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px">
+            <span class="badge badge-success">${ico('sparkles', 12)} ƯU TIÊN 1: LINK TAP — TỐI ƯU HOA HỒNG</span>
+            <span class="badge badge-primary num">${tapState.totalCatalog > 0 ? fmtNum(tapState.totalCatalog) + ' link TAP đang hoạt động' : 'Đọc trực tiếp từ Google Sheet'}</span>
+            ${tapState.lastLoadedAt ? `<span style="font-size:12px;color:var(--text-3)">Cập nhật live lúc ${fmtDateTime(tapState.lastLoadedAt)}</span>` : ''}
+          </div>
+          <div style="font-size:13px;color:var(--text-2);line-height:1.5">
+            <b>Nguyên tắc bắt buộc:</b> Luôn tìm &amp; gắn <b>Link TAP (Ưu tiên 1)</b> để tối ưu hoa hồng — <b>KHÔNG dùng link trực tiếp TikTok Shop</b> khi sản phẩm đã có trên TAP. Chỉ dùng <b>Link TikTok Shop (Ưu tiên 2)</b> khi TAP không có sản phẩm tương ứng. Dữ liệu đọc <b>trực tiếp live từ File link TAP</b> nên luôn mới nhất.
+          </div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-success" onclick="searchTapCatalog(false)" ${tapState.loading ? 'disabled' : ''}>
+            ${ico('refresh', 14)} ${tapState.loading ? 'Đang đọc Sheet TAP...' : 'Làm mới từ Sheet TAP'}
+          </button>
+          <a class="btn btn-sm" href="${TAP_SHEET_URL}" target="_blank" rel="noopener noreferrer">${ico('sheet', 14)} Mở File link TAP</a>
+        </div>
+      </div>
+
+      ${!syncReady ? `
+        <div class="card"><div class="empty-state">
+          <div class="empty-ico">${ico('cloud', 26)}</div>
+          <h3>Cần kết nối KOC Hub Cloud Sync để đọc File link TAP (bảo mật)</h3>
+          <p>Toàn bộ kho link TAP được giữ riêng tư qua cổng Google Apps Script bảo mật bằng khóa cá nhân — không lộ công khai ra ngoài.</p>
+          <button class="btn btn-primary" onclick="openCloudSyncModal()">${ico('cloud', 15)} Mở Cài đặt Đồng bộ</button>
+        </div></div>
+      ` : `
+        <!-- KOC Matching Bar -->
+        <div class="card" style="padding:12px 14px;margin-bottom:12px;background:var(--surface-2)">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-size:13px;font-weight:700;color:var(--text)">${ico('users', 14)} Bước 2 · Ghép sản phẩm với KOC:</span>
+            <select class="filter-select" style="min-width:240px" onchange="setTapTargetKoc(this.value, false)">
+              <option value="">— Chọn KOC đang cần tìm sản phẩm TAP —</option>
+              ${db.kocs.map(k => `<option value="${esc(k.id)}" ${tapState.targetKocId === k.id ? 'selected' : ''}>${esc(k.name)} (${esc(k.handle)}) · ${esc(k.niche || 'Đa ngành')}</option>`).join('')}
+            </select>
+            ${targetKoc ? `
+              <button type="button" class="btn btn-xs btn-primary" onclick="setTapTargetKoc('${esc(targetKoc.id)}', true)">Gợi ý ngành hợp KOC này</button>
+              <span style="font-size:12.5px;color:var(--text-2)">
+                Tệp kênh: <b>${esc(targetKoc.niche || 'Đa ngành')}</b> · ${esc(targetKoc.tier || 'Micro')}${targetKoc.followers ? ' · ' + esc(targetKoc.followers) : ''}${targetKoc.note ? ' · <i>' + esc(targetKoc.note) + '</i>' : ''}
+              </span>
+            ` : `<span style="font-size:12.5px;color:var(--text-3)">Chọn KOC trước để cân đối tệp người xem, phong cách nội dung và gắn Link TAP chỉ với 1 chạm.</span>`}
+          </div>
+        </div>
+
+        <!-- Search & Filters -->
+        <div class="toolbar">
+          <div class="filter-group" style="flex:1;flex-wrap:wrap">
+            <div style="display:flex;gap:6px;flex:1;min-width:220px;max-width:380px">
+              <input class="form-control" id="tapSearchInput" value="${esc(tapState.q)}" placeholder="Tìm tên SP, tên shop hoặc dán ID sản phẩm..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchTapCatalog(true)}">
+              <button class="btn btn-sm btn-primary" onclick="searchTapCatalog(true)" ${tapState.loading ? 'disabled' : ''}>${ico('search', 14)} Tìm</button>
+            </div>
+            <select class="filter-select" onchange="setTapFilter('preset', this.value)">
+              <option value="b1_strict" ${tapState.preset === 'b1_strict' ? 'selected' : ''}>Chuẩn B1: HH TAP &gt;10% &amp; Ads &gt;3%</option>
+              <option value="tap15" ${tapState.preset === 'tap15' ? 'selected' : ''}>HH TAP cao (≥ 15%)</option>
+              <option value="tap10" ${tapState.preset === 'tap10' ? 'selected' : ''}>HH TAP cơ bản &gt; 10%</option>
+              <option value="all" ${tapState.preset === 'all' ? 'selected' : ''}>Tất cả sản phẩm có Link TAP</option>
+            </select>
+            <select class="filter-select" style="max-width:240px" onchange="setTapFilter('campaign', this.value)">
+              <option value="">Tất cả chiến dịch TAP (${tapState.campaigns.length || 22})</option>
+              ${tapState.campaigns.map(c => `<option value="${esc(c.name)}" ${tapState.campaign === c.name ? 'selected' : ''}>${esc(c.name)} (${fmtNum(c.count)})</option>`).join('')}
+            </select>
+            <select class="filter-select" onchange="setTapFilter('sort', this.value)">
+              <option value="tap_desc" ${tapState.sort === 'tap_desc' ? 'selected' : ''}>Ưu tiên: HH Link TAP cao nhất</option>
+              <option value="diff_desc" ${tapState.sort === 'diff_desc' ? 'selected' : ''}>Ưu tiên: Chênh lệch TAP tăng cao nhất</option>
+              <option value="ads_desc" ${tapState.sort === 'ads_desc' ? 'selected' : ''}>Ưu tiên: HH Ads cao nhất</option>
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-2);cursor:pointer">
+              <input type="checkbox" ${tapState.onlyBetter ? 'checked' : ''} onchange="toggleTapOnlyBetter(this.checked)">
+              Chỉ hiện TAP ≥ Mở
+            </label>
+          </div>
+        </div>
+
+        <div class="summary-strip" style="margin-bottom:12px">
+          <div class="summary-item"><span class="lbl">Tổng kho TAP live:</span><span class="val num">${fmtNum(tapState.totalCatalog)}</span></div>
+          <div class="summary-item"><span class="lbl">Khớp bộ lọc:</span><span class="val num" style="color:var(--primary)">${fmtNum(tapState.totalMatched)}</span></div>
+          <div class="summary-item"><span class="lbl">Đang hiển thị:</span><span class="val num">${fromIdx}–${toIdx}</span></div>
+          <div class="summary-item" style="margin-left:auto">
+            <button class="btn btn-xs" onclick="pageTapCatalog(-1)" ${tapState.offset === 0 || tapState.loading ? 'disabled' : ''}>← Trang trước</button>
+            <button class="btn btn-xs" onclick="pageTapCatalog(1)" ${toIdx >= tapState.totalMatched || tapState.loading ? 'disabled' : ''}>Trang sau →</button>
+          </div>
+        </div>
+
+        ${tapState.error ? `
+          <div class="card" style="padding:16px;border-color:var(--danger-border);background:var(--danger-soft);color:var(--danger);margin-bottom:14px">
+            <b>Không thể tải dữ liệu live từ File link TAP:</b> ${esc(tapState.error)}
+            <div style="margin-top:8px"><button class="btn btn-xs" onclick="searchTapCatalog(false)">Thử lại</button></div>
+          </div>
+        ` : ''}
+
+        ${tapState.loading ? `
+          <div class="card"><div class="empty-state">
+            <div class="empty-ico">${ico('refresh', 26)}</div>
+            <h3>Đang đọc dữ liệu mới nhất trực tiếp từ Google Sheet File link TAP...</h3>
+            <p>Quét trực tiếp hơn 31.000 link TAP của PHS GROUP (mất khoảng 2–4 giây).</p>
+          </div></div>
+        ` : tapState.items.length === 0 ? `
+          <div class="card"><div class="empty-state">
+            <div class="empty-ico">${ico('search', 26)}</div>
+            <h3>Không tìm thấy sản phẩm TAP khớp bộ lọc</h3>
+            <p>Thử nới bộ lọc sang "Tất cả sản phẩm có Link TAP", đổi từ khóa hoặc chọn chiến dịch khác. Chỉ khi chắc chắn TAP không có mới dùng Link TikTok Shop (Ưu tiên 2).</p>
+            <button class="btn btn-primary" onclick="tapState.q='';tapState.campaign='';tapState.preset='all';searchTapCatalog(true)">Xem tất cả kho TAP</button>
+          </div></div>
+        ` : `
+          <div class="trend-grid">
+            ${tapState.items.map(it => renderTapCard(it, targetKoc)).join('')}
+          </div>
+          ${tapState.totalMatched > tapState.limit ? `
+            <div style="display:flex;justify-content:center;gap:10px;margin-top:16px">
+              <button class="btn btn-sm" onclick="pageTapCatalog(-1)" ${tapState.offset === 0 ? 'disabled' : ''}>← Trang trước</button>
+              <span style="display:inline-flex;align-items:center;font-size:13px;color:var(--text-2)">Hiển thị ${fromIdx}–${toIdx} / ${fmtNum(tapState.totalMatched)} SP</span>
+              <button class="btn btn-sm btn-primary" onclick="pageTapCatalog(1)" ${toIdx >= tapState.totalMatched ? 'disabled' : ''}>Xem tiếp →</button>
+            </div>
+          ` : ''}
+        `}
+      `}
+    `;
+  }
+
+  function renderTapCard(it, targetKoc) {
+    const tapLink = safeUrl(it.tapLink);
+    const diffBadge = (it.diffPct !== null && it.diffPct > 0)
+      ? `<span class="badge badge-success num">+${it.diffPct}% vs Mở</span>`
+      : (it.warnLowerThanOpen ? `<span class="badge badge-warning">⚠️ TAP thấp hơn Mở</span>` : '');
+    const adsHigh = it.adsPct !== null && it.adsPct > 3;
+
+    return `
+      <div class="trend-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <span class="badge badge-success">Ưu tiên 1 · TAP</span>
+            ${diffBadge}
+            ${it.campaign ? `<span class="tag">${esc(it.campaign)}</span>` : ''}
+          </div>
+          <span class="trend-score num" style="background:var(--success-soft);color:var(--success)">${it.tapPct !== null ? it.tapPct + '%' : 'TAP'}</span>
+        </div>
+
+        <div class="trend-prod-head">
+          ${renderProductThumb(it.imageUrl, it.name, 'prod-thumb-lg', tapLink)}
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:700;font-size:14px;line-height:1.35">
+              ${tapLink ? `<a href="${esc(tapLink)}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(it.name)}</a>` : esc(it.name)}
+            </div>
+            <div class="cell-sub" style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <span><b>${esc(it.shop || 'Shop TAP')}</b></span>
+              <span>·</span>
+              <span class="num" style="cursor:pointer" title="Bấm để copy ID sản phẩm" onclick="copyTextQuick('${esc(it.pid)}','Đã copy ID sản phẩm ${esc(it.pid)}!')">ID: <b>${esc(it.pid)}</b></span>
+            </div>
+            ${tapLink ? `
+              <div class="trend-link-bar" style="margin-top:7px">
+                <button type="button" class="btn btn-xs btn-success" onclick="copyTextQuick('${esc(tapLink)}','Đã copy Link TAP (Ưu tiên 1) gửi KOC!')">
+                  ${ico('copy', 12)} Copy Link TAP
+                </button>
+                <a href="${esc(tapLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">
+                  ${ico('external', 12)} Mở Link TAP
+                </a>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+
+        <div class="trend-metrics-row num">
+          <div><span class="k">Giá sale</span><span class="v" style="font-size:12.5px">${esc(it.price || '—')}</span></div>
+          <div><span class="k">HH TAP KOC / Mở</span><span class="v" style="color:var(--success)">${it.tapPct !== null ? it.tapPct + '%' : '—'} <span style="font-weight:400;font-size:11px;color:var(--text-3)">/ ${it.openPct !== null ? it.openPct + '%' : '—'}</span></span></div>
+          <div><span class="k">HH Ads TAP</span><span class="v" style="color:${adsHigh ? 'var(--success)' : 'var(--text-2)'};font-size:12px">${esc(it.adsLabel || '—')}${adsHigh ? ' ✓' : ''}</span></div>
+        </div>
+
+        ${it.note ? `<div style="font-size:12px;padding:6px 8px;border-radius:7px;background:var(--warning-soft);color:var(--warning)"><b>Ghi chú TAP:</b> ${esc(it.note)}</div>` : ''}
+        ${it.otherCampaigns ? `<div style="font-size:11.5px;color:var(--text-3)">Cũng có ở: ${esc(it.otherCampaigns)}</div>` : ''}
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px;border-top:1px solid var(--border)">
+          <button class="btn btn-xs btn-primary" style="flex:1" onclick="openAttachTapToKocModal('${esc(it.pid)}')">
+            ${ico('plus', 13)} ${targetKoc ? 'Gắn TAP cho ' + esc(targetKoc.name) : 'Ghép KOC & Gắn Link TAP'}
+          </button>
+          <button class="btn btn-xs btn-warning" onclick="openB2FromTap('${esc(it.pid)}')" title="Chấm điểm B2 (11 tiêu chí & 5 trụ cột)">B2</button>
+          <button class="btn btn-xs" onclick="createSourcingFromTap('${esc(it.pid)}')" title="Tạo phiếu B3 liên hệ Shop xin mẫu">B3</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function parseSalePriceNum(str) {
+    const m = String(str || '').match(/(\d[\d.,]*)/);
+    if (!m) return 0;
+    return Number(m[1].replace(/[.,]/g, '')) || 0;
+  }
+
+  function upsertProductFromTap(it) {
+    let prod = db.products.find(p =>
+      extractTikTokProductId(p.sku) === it.pid ||
+      extractTikTokProductId(p.productUrl) === it.pid ||
+      String(p.sku || '').trim() === it.pid
+    );
+    const shopUrl = `https://shop.tiktok.com/view/product/${it.pid}`;
+    if (prod) {
+      prod.linkSource = 'tap';
+      prod.tapLink = it.tapLink;
+      prod.tapCommPct = it.tapPct;
+      prod.tapAdsPct = it.adsPct;
+      prod.tapCampaign = it.campaign;
+      if (!prod.imageUrl && it.imageUrl) prod.imageUrl = it.imageUrl;
+      if (!prod.productUrl) prod.productUrl = shopUrl;
+    } else {
+      prod = {
+        id: uid('pr'),
+        sku: it.pid,
+        name: it.name,
+        category: it.campaign || 'TAP PHS GROUP',
+        price: parseSalePriceNum(it.price),
+        stock: 20,
+        unit: 'mẫu',
+        linkSource: 'tap',
+        tapLink: it.tapLink,
+        tapCommPct: it.tapPct,
+        tapAdsPct: it.adsPct,
+        tapCampaign: it.campaign,
+        productUrl: shopUrl,
+        imageUrl: it.imageUrl || '',
+        note: `Shop: ${it.shop || '—'} · HH TAP KOC: ${it.tapPct !== null ? it.tapPct + '%' : '—'} · Ads: ${it.adsLabel || '—'}`,
+        active: true,
+        createdAt: new Date().toISOString()
+      };
+      db.products.unshift(prod);
+    }
+    return prod;
+  }
+
+  window.openAttachTapToKocModal = function(pid) {
+    const it = tapState.pidCache[pid] || tapState.items.find(x => x.pid === pid);
+    if (!it) {
+      showToast('Không tìm thấy thông tin TAP cho sản phẩm này.', 'warning');
+      return;
+    }
+    const selKocId = tapState.targetKocId || (db.kocs[0] ? db.kocs[0].id : '');
+    const body = `
+      <div style="display:flex;gap:12px;align-items:center;padding:12px;border-radius:10px;background:var(--success-soft);border:1px solid var(--success-border);margin-bottom:14px">
+        ${renderProductThumb(it.imageUrl, it.name, 'prod-thumb-md', it.tapLink)}
+        <div style="min-width:0;flex:1">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+            <span class="badge badge-success">ƯU TIÊN 1 · LINK TAP</span>
+            ${it.tapPct !== null ? `<span class="badge badge-primary num">HH TAP KOC: ${it.tapPct}%</span>` : ''}
+            ${it.adsLabel ? `<span class="tag">Ads: ${esc(it.adsLabel)}</span>` : ''}
+          </div>
+          <div style="font-weight:700;font-size:14px">${esc(it.name)}</div>
+          <div style="font-size:12px;color:var(--text-2);margin-top:2px">Shop: <b>${esc(it.shop)}</b> · ID: <b class="num">${esc(it.pid)}</b> · Chiến dịch: ${esc(it.campaign)}</div>
+          <div style="font-size:12px;margin-top:4px;word-break:break-all"><b>Link TAP gắn cho KOC:</b> <a href="${esc(safeUrl(it.tapLink))}" target="_blank" rel="noopener noreferrer">${esc(it.tapLink)}</a></div>
+        </div>
+      </div>
+
+      ${it.warnLowerThanOpen ? `
+        <div style="padding:10px 12px;border-radius:8px;background:var(--warning-soft);color:var(--warning);font-size:12.5px;margin-bottom:12px">
+          <b>Lưu ý từ File link TAP:</b> Mức TAP (${it.tapPct}%) đang thấp hơn cộng tác mở (${it.openPct}%). ${esc(it.note || 'Cân nhắc dùng link cộng tác mở để tối ưu cho KOC.')}
+        </div>
+      ` : ''}
+
+      <form id="attachTapForm" class="form-grid" onsubmit="saveAttachTapToKoc(event, '${esc(pid)}')">
+        <div class="form-group full">
+          <label class="form-label">Bước 2 · Chọn KOC phù hợp tệp người xem &amp; phong cách kênh</label>
+          ${db.kocs.length > 0 ? `
+            <select class="form-control" name="kocId" id="attachTapKocSel" onchange="updateAttachTapKocFit(this.value)">
+              ${db.kocs.map(k => `<option value="${esc(k.id)}" ${k.id === selKocId ? 'selected' : ''}>${esc(k.name)} (${esc(k.handle)}) · ${esc(k.niche || 'Đa ngành')} · ${esc(k.tier || 'Micro')}</option>`).join('')}
+            </select>
+            <div id="attachTapKocFitInfo" style="font-size:12px;color:var(--text-2);margin-top:5px"></div>
+          ` : `<div style="font-size:12.5px;color:var(--warning)">Chưa có hồ sơ KOC nào — bạn có thể lưu vào Danh mục sản phẩm hoặc đưa sang B3 Xin mẫu Shop trước.</div>`}
+        </div>
+
+        <div class="form-group full">
+          <label class="form-label">Hành động triển khai</label>
+          <select class="form-control" name="actionMode">
+            ${db.kocs.length > 0 ? `<option value="b4_assign">Gắn Link TAP + Tạo đơn mẫu B4 cho KOC ngay (Ưu tiên 1)</option>` : ''}
+            <option value="product_only">Lưu vào Danh mục Sản phẩm kèm Link TAP (Ưu tiên 1)</option>
+            <option value="b3_sourcing">Đưa sang B3: Xin mẫu Shop (kèm sẵn Link TAP &amp; ID SP)</option>
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label class="form-label">Đánh giá mức độ phù hợp KOC / Góc nội dung triển khai</label>
+          <textarea class="form-control" name="fitNote" rows="2" placeholder="VD: Hợp tệp nữ 22-35t kênh KOC, review trải nghiệm thực tế + so sánh giá sale, gắn Link TAP tối ưu ${it.tapPct || ''}% HH..."></textarea>
+        </div>
+
+        <div class="form-group full">
+          <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer">
+            <input type="checkbox" name="copyKocMsg" checked>
+            Tự động copy tin nhắn gửi KOC kèm <b>Link TAP (Ưu tiên 1)</b> sau khi lưu
+          </label>
+        </div>
+      </form>
+    `;
+    const foot = `
+      <button type="button" class="btn" onclick="closeModal()">Hủy</button>
+      <button type="submit" form="attachTapForm" class="btn btn-success">${ico('check', 14)} Xác nhận gắn Link TAP (Ưu tiên 1)</button>
+    `;
+    openModal('Ghép KOC & Gắn Link TAP (Ưu tiên 1)', body, foot, true);
+    if (selKocId) setTimeout(() => updateAttachTapKocFit(selKocId), 0);
+  };
+
+  window.updateAttachTapKocFit = function(kocId) {
+    const el = document.getElementById('attachTapKocFitInfo');
+    const k = getKocById(kocId);
+    if (!el || !k) return;
+    el.innerHTML = `<b>Thế mạnh / Tệp kênh:</b> ${esc(k.niche || 'Đa ngành')} · Followers: <b>${esc(k.followers || '—')}</b>${k.note ? ' · <i>' + esc(k.note) + '</i>' : ''}`;
+  };
+
+  window.saveAttachTapToKoc = function(e, pid) {
+    e.preventDefault();
+    const it = tapState.pidCache[pid] || tapState.items.find(x => x.pid === pid);
+    if (!it) return;
+    const f = e.target;
+    const mode = f.actionMode.value;
+    const kocId = f.kocId ? f.kocId.value : '';
+    const koc = kocId ? getKocById(kocId) : null;
+    const fitNote = f.fitNote ? f.fitNote.value.trim() : '';
+    const copyMsg = f.copyKocMsg && f.copyKocMsg.checked;
+
+    const prod = upsertProductFromTap(it);
+
+    if (mode === 'b3_sourcing') {
+      const req = {
+        id: uid('sr'),
+        productName: it.name,
+        shopName: it.shop || '',
+        tiktokProductId: it.pid,
+        productUrl: it.tapLink,
+        tapLink: it.tapLink,
+        imageUrl: it.imageUrl || '',
+        baseCommPct: it.tapPct !== null ? it.tapPct : 10,
+        adsCommPct: it.adsPct !== null ? it.adsPct : '',
+        targetKocId: kocId,
+        qtyRequested: 1,
+        shopContact: '',
+        status: 'not_contacted',
+        trackingCode: '',
+        note: `[LINK TAP ƯU TIÊN 1: ${it.tapLink}] ${fitNote}`.trim(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      if (!Array.isArray(db.sampleRequests)) db.sampleRequests = [];
+      db.sampleRequests.unshift(req);
+      saveDB();
+      closeModal();
+      setView('sourcing');
+      showToast(`Đã lưu sản phẩm TAP & đưa sang B3 Xin mẫu Shop!`, 'success');
+    } else if (mode === 'b4_assign' && koc) {
+      const nextNum = db.samples.length + 1;
+      const now = new Date().toISOString();
+      const dl = new Date();
+      dl.setDate(dl.getDate() + 10);
+      const newSample = {
+        id: uid('sm'),
+        code: `M-${new Date().getFullYear()}-${String(nextNum).padStart(3, '0')}`,
+        sourceType: 'external',
+        kocId: koc.id,
+        productId: prod.id,
+        staffId: koc.staffId || (db.staff[0] ? db.staff[0].id : ''),
+        tiktokProductId: it.pid,
+        partnerStatus: 'in_partner',
+        linkSource: 'tap',
+        tapLink: it.tapLink,
+        tapCommPct: it.tapPct,
+        carrier: 'SPX',
+        qtySent: 1,
+        qtyReceived: 0,
+        shippingStatus: 'pending',
+        cancelled: false,
+        sentDate: todayStr(),
+        receivedDate: '',
+        deadline: dl.toISOString().slice(0, 10),
+        videosRequired: 1,
+        videos: [],
+        trackingCode: '',
+        priority: 'normal',
+        lastRemindedAt: '',
+        note: fitNote ? `[TAP ${it.campaign}] ${fitNote}` : `[TAP ${it.campaign}] Ưu tiên 1 gắn Link TAP`,
+        createdAt: now,
+        updatedAt: now
+      };
+      db.samples.unshift(newSample);
+      saveDB();
+      closeModal();
+      renderApp();
+      showToast(`Đã gắn Link TAP (Ưu tiên 1) & tạo đơn mẫu ${newSample.code} cho ${koc.name}!`, 'success');
+    } else {
+      saveDB();
+      closeModal();
+      renderApp();
+      showToast(`Đã lưu "${it.name}" kèm Link TAP (Ưu tiên 1) vào Danh mục Sản phẩm!`, 'success');
+    }
+
+    if (copyMsg && it.tapLink) {
+      const msg = `Chào ${koc ? koc.name : 'bạn'} ạ! Team PHS gửi bạn sản phẩm phù hợp kênh:\n• Sản phẩm: ${it.name}\n• Hoa hồng ưu đãi Link TAP: ${it.tapPct !== null ? it.tapPct + '%' : 'Cao hơn sàn'}${it.adsLabel ? ' (Ads: ' + it.adsLabel + ')' : ''}\n• Link TAP ưu tiên (nhớ gắn đúng link này để nhận đủ hoa hồng cao nhất nhé): ${it.tapLink}${fitNote ? '\n• Gợi ý nội dung: ' + fitNote : ''}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+    }
+  };
+
+  window.openB2FromTap = function(pid) {
+    const it = tapState.pidCache[pid] || tapState.items.find(x => x.pid === pid);
+    if (!it) return;
+    const prod = upsertProductFromTap(it);
+    saveDB();
+    openProductEvalModal(it.pid, '', prod.id);
+    setTimeout(() => {
+      const bInp = document.getElementById('b2BaseComm');
+      const aInp = document.getElementById('b2AdsComm');
+      if (bInp && it.tapPct !== null) bInp.value = it.tapPct;
+      if (aInp && it.adsPct !== null) aInp.value = it.adsPct;
+      if (typeof syncB2CommChecks === 'function') syncB2CommChecks();
+    }, 30);
+  };
+
+  window.createSourcingFromTap = function(pid) {
+    const it = tapState.pidCache[pid] || tapState.items.find(x => x.pid === pid);
+    if (!it) return;
+    upsertProductFromTap(it);
+    if (!Array.isArray(db.sampleRequests)) db.sampleRequests = [];
+    db.sampleRequests.unshift({
+      id: uid('sr'),
+      productName: it.name,
+      shopName: it.shop || '',
+      tiktokProductId: it.pid,
+      productUrl: it.tapLink,
+      tapLink: it.tapLink,
+      imageUrl: it.imageUrl || '',
+      baseCommPct: it.tapPct !== null ? it.tapPct : 10,
+      adsCommPct: it.adsPct !== null ? it.adsPct : '',
+      targetKocId: tapState.targetKocId || '',
+      qtyRequested: 1,
+      shopContact: '',
+      status: 'not_contacted',
+      trackingCode: '',
+      note: `[LINK TAP ƯU TIÊN 1: ${it.tapLink}] Chiến dịch: ${it.campaign || ''}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    saveDB();
+    setView('sourcing');
+    showToast(`Đã tạo yêu cầu B3 Xin mẫu Shop kèm Link TAP cho "${it.name}"!`, 'success');
+  };
+
+  window.checkTrendsAgainstTap = function(showMsg) {
+    if (!isCloudSyncReady()) {
+      showToast('Cần kết nối Cloud Sync trước để quét đối chiếu với File link TAP.', 'warning');
+      openCloudSyncModal();
+      return;
+    }
+    const items = getMergedTrendItems();
+    const pids = [...new Set(items.map(it => extractTikTokProductId(it.sku) || extractTikTokProductId(it.productUrl)).filter(Boolean))];
+    if (pids.length === 0) {
+      showToast('Không có ID sản phẩm TikTok nào trong danh sách để quét TAP.', 'warning');
+      return;
+    }
+    tapState.checkingTrends = true;
+    renderApp();
+    callTapApi({ action: 'tap_lookup', pids: pids.join(',') })
+      .then(res => {
+        tapState.checkingTrends = false;
+        if (res.totalCatalog) tapState.totalCatalog = res.totalCatalog;
+        const m = res.matches || {};
+        const count = Object.keys(m).length;
+        Object.keys(m).forEach(k => { tapState.pidCache[k] = m[k]; });
+        renderApp();
+        if (showMsg) {
+          showToast(`Đã đối chiếu live với ${fmtNum(res.totalCatalog || 0)} link TAP: tìm thấy ${count}/${pids.length} sản phẩm ĐÃ CÓ LINK TAP (Ưu tiên 1)!`, count > 0 ? 'success' : 'info');
+        }
+      })
+      .catch(err => {
+        tapState.checkingTrends = false;
+        renderApp();
+        showToast('Lỗi kiểm tra TAP: ' + String(err.message || err), 'danger');
+      });
+  };
+
+  window.refreshTapRuleWarning = function(mode) {
+    const lsEl = document.getElementById(mode === 'product' ? 'prodFormLinkSource' : 'sampleFormLinkSource');
+    const tlEl = document.getElementById(mode === 'product' ? 'prodFormTapLink' : 'sampleFormTapLink');
+    const warnEl = document.getElementById(mode === 'product' ? 'prodTapRuleWarn' : 'sampleTapRuleWarn');
+    if (!lsEl || !tlEl || !warnEl) return;
+    const hasTap = Boolean(tlEl.value.trim());
+    warnEl.style.display = (hasTap && lsEl.value === 'tiktok_shop') ? 'block' : 'none';
+  };
+
+  window.checkFormPidOnTap = function(mode) {
+    const pidRaw = mode === 'product'
+      ? (document.getElementById('prodFormSku')?.value || document.getElementById('prodFormUrl')?.value || '')
+      : (document.getElementById('sampleFormTikTokPid')?.value || '');
+    const pid = extractTikTokProductId(pidRaw);
+    const statusEl = document.getElementById(mode === 'product' ? 'prodTapCheckStatus' : 'sampleTapCheckStatus');
+    if (!pid) {
+      if (statusEl) statusEl.innerHTML = `<span style="color:var(--warning)">Hãy nhập ID sản phẩm TikTok (15–22 chữ số) trước khi tra File link TAP.</span>`;
+      return;
+    }
+    if (!isCloudSyncReady()) {
+      if (statusEl) statusEl.innerHTML = `<span style="color:var(--warning)">Chưa kết nối Cloud Sync để tra live File link TAP.</span>`;
+      return;
+    }
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--primary)">Đang tra live ID ${esc(pid)} trong File link TAP...</span>`;
+
+    callTapApi({ action: 'tap_lookup', pids: pid })
+      .then(res => {
+        const hit = res.matches && res.matches[pid];
+        if (hit) {
+          tapState.pidCache[pid] = hit;
+          if (mode === 'product') {
+            const tl = document.getElementById('prodFormTapLink');
+            const tc = document.getElementById('prodFormTapComm');
+            const cp = document.getElementById('prodFormTapCamp');
+            const ls = document.getElementById('prodFormLinkSource');
+            const nm = document.getElementById('prodFormName');
+            const im = document.getElementById('prodFormImg');
+            if (tl) tl.value = hit.tapLink;
+            if (tc && hit.tapPct !== null) tc.value = hit.tapPct;
+            if (cp) cp.value = hit.campaign || '';
+            if (ls) ls.value = 'tap';
+            if (nm && !nm.value.trim()) nm.value = hit.name;
+            if (im && !im.value.trim() && hit.imageUrl) im.value = hit.imageUrl;
+          } else {
+            const tl = document.getElementById('sampleFormTapLink');
+            const tc = document.getElementById('sampleFormTapComm');
+            const ls = document.getElementById('sampleFormLinkSource');
+            if (tl) tl.value = hit.tapLink;
+            if (tc && hit.tapPct !== null) tc.value = hit.tapPct;
+            if (ls) ls.value = 'tap';
+          }
+          refreshTapRuleWarning(mode);
+          if (statusEl) {
+            statusEl.innerHTML = `<span style="color:var(--success);font-weight:600">✓ ĐÃ TÌM THẤY TRÊN TAP (Ưu tiên 1): HH TAP KOC ${hit.tapPct !== null ? hit.tapPct + '%' : '—'} (Mở ${hit.openPct !== null ? hit.openPct + '%' : '—'}) · Ads: ${esc(hit.adsLabel || '—')} · ${esc(hit.campaign)}</span>`;
+          }
+          showToast(`Đã tìm thấy & tự điền Link TAP (Ưu tiên 1) cho ID ${pid}!`, 'success');
+        } else {
+          if (statusEl) {
+            statusEl.innerHTML = `<span style="color:var(--text-2)">Không thấy ID ${esc(pid)} trong ${fmtNum(res.totalCatalog || 0)} link TAP hiện tại → Được phép dùng <b>Ưu tiên 2: Link TikTok Shop</b>.</span>`;
+          }
+          showToast(`ID ${pid} chưa có trên File link TAP — được phép dùng Link TikTok Shop (Ưu tiên 2).`, 'info');
+        }
+      })
+      .catch(err => {
+        if (statusEl) statusEl.innerHTML = `<span style="color:var(--danger)">Lỗi tra TAP: ${esc(err.message || err)}</span>`;
+      });
+  };
+
+  window.quickLookupTapForProduct = function(productId) {
+    const p = getProductById(productId);
+    if (!p) return;
+    const pid = extractTikTokProductId(p.sku) || extractTikTokProductId(p.productUrl);
+    if (!pid) {
+      showToast('Sản phẩm chưa có ID sản phẩm TikTok (15-22 số) trong SKU hoặc Link SP.', 'warning');
+      return;
+    }
+    showToast(`Đang tra live ID ${pid} trong File link TAP...`, 'info');
+    callTapApi({ action: 'tap_lookup', pids: pid })
+      .then(res => {
+        const hit = res.matches && res.matches[pid];
+        if (hit) {
+          tapState.pidCache[pid] = hit;
+          p.linkSource = 'tap';
+          p.tapLink = hit.tapLink;
+          p.tapCommPct = hit.tapPct;
+          p.tapAdsPct = hit.adsPct;
+          p.tapCampaign = hit.campaign;
+          if (!p.imageUrl && hit.imageUrl) p.imageUrl = hit.imageUrl;
+          saveDB();
+          renderApp();
+          showToast(`✓ Đã tìm thấy & gắn Link TAP (Ưu tiên 1 · ${hit.tapPct || ''}% HH) cho ${p.name}!`, 'success');
+        } else {
+          showToast(`ID ${pid} chưa có trên File link TAP — giữ nguyên Link TikTok Shop (Ưu tiên 2).`, 'info');
+        }
+      })
+      .catch(err => showToast('Lỗi tra TAP: ' + String(err.message || err), 'danger'));
+  };
+
+  window.quickLookupTapForSample = function(sampleId) {
+    const s = getSampleById(sampleId);
+    if (!s) return;
+    const pid = getEffectiveProductId(s);
+    if (!pid) {
+      showToast('Đơn này chưa có ID sản phẩm TikTok để tra TAP.', 'warning');
+      return;
+    }
+    showToast(`Đang tra live ID ${pid} trong File link TAP...`, 'info');
+    callTapApi({ action: 'tap_lookup', pids: pid })
+      .then(res => {
+        const hit = res.matches && res.matches[pid];
+        if (hit) {
+          tapState.pidCache[pid] = hit;
+          s.linkSource = 'tap';
+          s.tapLink = hit.tapLink;
+          s.tapCommPct = hit.tapPct;
+          s.updatedAt = new Date().toISOString();
+          const pr = getProductById(s.productId);
+          if (pr && !pr.tapLink) {
+            pr.linkSource = 'tap';
+            pr.tapLink = hit.tapLink;
+            pr.tapCommPct = hit.tapPct;
+            pr.tapCampaign = hit.campaign;
+          }
+          saveDB();
+          renderApp();
+          showToast(`✓ Đã gắn Link TAP (Ưu tiên 1 · ${hit.tapPct || ''}% HH) cho đơn ${s.code}!`, 'success');
+        } else {
+          showToast(`ID ${pid} chưa có trên File link TAP — được phép dùng Link TikTok Shop (Ưu tiên 2).`, 'info');
+        }
+      })
+      .catch(err => showToast('Lỗi tra TAP: ' + String(err.message || err), 'danger'));
   };
 
   /* =========================================================================
