@@ -2425,7 +2425,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     { id: 'shops', group: '4. Quản lý Shop & Hợp đồng', label: 'Quản lý Shop & Đối tác', short: 'Shop', icon: 'briefcase', sub: 'Lưu thông tin liên hệ Shop TikTok (SĐT, Zalo, Email), chính sách hoa hồng & lịch sử hợp tác' },
     { id: 'contracts', group: '4. Quản lý Shop & Hợp đồng', label: 'Hợp đồng & Nhắc hạn', short: 'Hợp đồng', icon: 'calendar', sub: 'Lưu trữ hợp đồng KOC & Shop, điều khoản cam kết, cảnh báo sắp hết hạn & theo dõi tái ký' },
     { id: 'content_ai', group: '5. AI Nội dung Video', label: 'AI Nội dung & Kịch bản', short: 'AI Video', icon: 'video', sub: 'Đề xuất Hook mở đầu, phân tích cấu trúc video thịnh hành, kịch bản theo ngành, góc quay & CTA' },
-    { id: 'kocs', group: '1. Quản lý KOC & Đội ngũ', label: 'Hồ sơ & Chân dung KOC', short: 'KOC', icon: 'users', sub: 'Hồ sơ KOC, phân tích chân dung 9 chiều (giới tính, độ tuổi, hành vi, thế mạnh) & lịch sử chăm sóc' },
+    { id: 'koc_connect', group: '1. Quản lý KOC & Đội ngũ', label: 'Kết nối & Thêm KOC', short: 'Thêm KOC', icon: 'plus', sub: 'Nhập ID kênh TikTok (@username) để tự động tìm kiếm, đồng bộ dữ liệu, phân tích tiềm năng & đề xuất chiến lược' },
+    { id: 'kocs', group: '1. Quản lý KOC & Đội ngũ', label: 'Hồ sơ & Chân dung KOC', short: 'KOC', icon: 'users', sub: 'Hồ sơ KOC, nhóm Chạy thử (Pilot), phân tích chân dung 9 chiều & lịch sử chăm sóc' },
     { id: 'staff', group: '1. Quản lý KOC & Đội ngũ', label: 'Nhân sự & Phân công', short: 'Nhân sự', icon: 'users', sub: 'Phân công KOC, hợp đồng rõ ràng và đo lường hiệu suất từng nhân sự' }
   ];
 
@@ -2548,6 +2549,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     else if (ui.view === 'shops') root.innerHTML = renderShopsView();
     else if (ui.view === 'contracts') root.innerHTML = renderContractsView();
     else if (ui.view === 'content_ai') root.innerHTML = renderContentAiView();
+    else if (ui.view === 'koc_connect') root.innerHTML = renderKocConnectView();
     else if (ui.view === 'kocs') root.innerHTML = renderKocsView();
     else if (ui.view === 'products') root.innerHTML = renderProductsView();
     else if (ui.view === 'staff') root.innerHTML = renderStaffView();
@@ -3271,11 +3273,30 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     return html;
   }
 
+  function renderKocAvatar(koc, cls) {
+    const c = cls ? (' ' + cls) : '';
+    const av = safeUrl(koc && koc.avatarUrl);
+    const bg = pickColor(koc ? koc.name : 'K');
+    const init = esc(initials(koc ? koc.name : 'K'));
+    if (av) {
+      return `<span class="avatar${c}" style="background:${bg};overflow:hidden;padding:0"><img src="${esc(av)}" alt="${esc(koc.name || '')}" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.remove()"></span>`;
+    }
+    return `<span class="avatar${c}" style="background:${bg}">${init}</span>`;
+  }
+
+  function pilotStageBadge(stage) {
+    if (stage === 'pilot') return '<span class="badge badge-warning">🧪 Chạy thử (Pilot)</span>';
+    if (stage === 'scaling') return '<span class="badge badge-success">🚀 Đang Scale</span>';
+    if (stage === 'waiting') return '<span class="badge badge-neutral">Chờ triển khai</span>';
+    return '';
+  }
+
   function renderKocsView() {
     const q = ui.globalSearch.toLowerCase();
     const list = getScopedKocs().map(k => ({ koc: k, stat: getKocStats(k.id) }))
       .filter(({ koc, stat }) => {
         if (ui.kocFilters.tier && koc.tier !== ui.kocFilters.tier) return false;
+        if (ui.kocFilters.pilotStage && (koc.pilotStage || 'waiting') !== ui.kocFilters.pilotStage) return false;
         if (ui.kocFilters.progress === 'overdue' && stat.overdueOrders === 0) return false;
         if (ui.kocFilters.progress === 'pending' && stat.videosPending === 0) return false;
         if (ui.kocFilters.progress === 'done' && (stat.videosRequired === 0 || stat.videosPending > 0)) return false;
@@ -3289,9 +3310,17 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       })
       .sort((a, b) => (b.stat.overdueOrders - a.stat.overdueOrders) || (b.stat.videosPending - a.stat.videosPending) || a.koc.name.localeCompare(b.koc.name));
 
+    const pilotCount = getScopedKocs().filter(k => k.pilotStage === 'pilot').length;
+
     return `
       <div class="toolbar">
         <div class="filter-group">
+          <select class="filter-select" onchange="setKocFilter('pilotStage', this.value)">
+            <option value="">Mọi giai đoạn triển khai</option>
+            <option value="pilot" ${ui.kocFilters.pilotStage === 'pilot' ? 'selected' : ''}>🧪 Nhóm Chạy thử (Pilot) (${pilotCount})</option>
+            <option value="scaling" ${ui.kocFilters.pilotStage === 'scaling' ? 'selected' : ''}>🚀 Đang Scale toàn hệ thống</option>
+            <option value="waiting" ${ui.kocFilters.pilotStage === 'waiting' ? 'selected' : ''}>Chờ triển khai</option>
+          </select>
           <select class="filter-select" onchange="setKocFilter('progress', this.value)">
             <option value="">Tất cả tình trạng KOC</option>
             <option value="overdue" ${ui.kocFilters.progress === 'overdue' ? 'selected' : ''}>Có mẫu quá hạn</option>
@@ -3308,8 +3337,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </select>
         </div>
         <div class="filter-group">
+          <button class="btn btn-sm btn-success" onclick="setView('koc_connect')">${ico('sparkles', 14)} Kết nối KOC tự động</button>
           <button class="btn btn-sm" onclick="exportCSV('kocs')">${ico('download', 14)} Xuất CSV</button>
-          <button class="btn btn-sm btn-primary" onclick="openKocModal()">${ico('plus', 14)} Thêm KOC mới</button>
+          <button class="btn btn-sm btn-primary" onclick="openKocModal()">${ico('plus', 14)} Thêm thủ công</button>
         </div>
       </div>
 
@@ -3318,8 +3348,11 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           <div class="empty-state">
             <div class="empty-ico">${ico('users', 26)}</div>
             <h3>Không tìm thấy hồ sơ KOC nào</h3>
-            <p>Hãy thêm KOC mới để theo dõi toàn bộ mẫu đã giao, tiến độ video và lịch sử chăm sóc.</p>
-            <button class="btn btn-primary" onclick="openKocModal()">${ico('plus', 15)} Thêm KOC</button>
+            <p>Nhập ID kênh TikTok (@username) để tự động kết nối, đồng bộ dữ liệu, phân tích tiềm năng và đưa vào nhóm Chạy thử (Pilot).</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              <button class="btn btn-success" onclick="setView('koc_connect')">${ico('sparkles', 15)} Kết nối &amp; Thêm KOC tự động</button>
+              <button class="btn btn-primary" onclick="openKocModal()">${ico('plus', 15)} Thêm KOC thủ công</button>
+            </div>
           </div>
         </div>
       ` : `
@@ -3337,7 +3370,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
               <div class="koc-card">
                 <div class="koc-card-head">
                   <div class="koc-identity" onclick="openKocDrawer('${esc(koc.id)}')">
-                    <span class="avatar" style="background:${pickColor(koc.name)}">${esc(initials(koc.name))}</span>
+                    ${renderKocAvatar(koc, '')}
                     <div style="min-width:0">
                       <div class="cell-primary" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(koc.name)}</div>
                       <div class="cell-sub">${esc(koc.handle)} · ${esc(koc.platform)} ${koc.followers ? '· ' + esc(koc.followers) : ''}</div>
@@ -3347,7 +3380,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                 </div>
 
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px">
-                  <div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+                    ${pilotStageBadge(koc.pilotStage)}
                     <span class="tag">${esc(koc.tier || 'Micro')}</span>
                     <span class="tag">${esc(koc.niche || 'Đa ngành')}</span>
                   </div>
@@ -3464,10 +3498,11 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     document.getElementById('drawerBox').innerHTML = `
       <div class="drawer-head">
         <div style="display:flex;gap:12px;align-items:center;min-width:0">
-          <span class="avatar avatar-lg" style="background:${pickColor(koc.name)}">${esc(initials(koc.name))}</span>
+          ${renderKocAvatar(koc, 'avatar-lg')}
           <div style="min-width:0">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <h2 style="margin:0;font-size:18px">${esc(koc.name)}</h2>
+              ${pilotStageBadge(koc.pilotStage)}
               <span class="tag">${esc(koc.tier || 'Micro')}</span>
               <span class="tag">${esc(koc.niche || 'Đa ngành')}</span>
             </div>
@@ -3482,6 +3517,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
+          <button class="btn btn-sm" onclick="resyncSingleKoc('${esc(koc.id)}')" title="Đồng bộ lại thông tin mới nhất từ TikTok">${ico('refresh', 14)} Đồng bộ</button>
           <button class="btn btn-sm btn-success" onclick="openTapForKoc('${esc(koc.id)}')" title="Tìm sản phẩm TAP ưu tiên 1 hợp tệp kênh của KOC này">${ico('sparkles', 14)} Tìm SP TAP</button>
           <button class="btn btn-sm" onclick="openKocModal('${esc(koc.id)}')">${ico('edit', 14)} Sửa</button>
           <button class="btn btn-ghost btn-icon" onclick="closeDrawer()" aria-label="Đóng">&times;</button>
@@ -9764,6 +9800,967 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     saveDB();
     renderApp();
   };
+
+  /* =========================================================================
+     14I. KẾT NỐI & THÊM KOC TỰ ĐỘNG (NHẬP ID → KẾT NỐI → ĐỒNG BỘ → PHÂN TÍCH)
+     ========================================================================= */
+  const kocConnectState = {
+    tab: 'single', // single | bulk | sync
+    input: '',
+    loading: false,
+    error: '',
+    step: 1, // 1=input, 2=connected/review, 3=analyzed/done
+    fetched: null, // profile object + fieldAccess
+    needsAppsScriptAuth: false,
+    topVideosDraft: [],
+    createdKocId: '',
+    bulkText: '',
+    bulkPreview: [],
+    bulkStage: 'pilot',
+    resyncingAll: false
+  };
+
+  function normalizeTikTokHandleInput(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const m = s.match(/tiktok\.com\/@([A-Za-z0-9._-]+)/i);
+    if (m) return m[1];
+    return s.replace(/^@+/, '').replace(/[^A-Za-z0-9._-]/g, '');
+  }
+
+  function inferKocNicheLocal(text) {
+    const s = String(text || '').toLowerCase();
+    if (/skincare|mỹ phẩm|my pham|beauty|makeup|làm đẹp|son|kem/.test(s)) return 'Mỹ phẩm';
+    if (/fashion|thời trang|thoi trang|outfit|ootd|váy|áo/.test(s)) return 'Thời trang';
+    if (/gia dụng|gia dung|home|decor|nhà cửa|bếp/.test(s)) return 'Gia dụng';
+    if (/mẹ|bé|bỉm|baby|mom/.test(s)) return 'Mẹ & Bé';
+    if (/food|đồ ăn|ăn vặt|nấu ăn|ẩm thực|mukbang/.test(s)) return 'Đồ ăn';
+    if (/tech|công nghệ|điện tử|phụ kiện|setup/.test(s)) return 'Công nghệ';
+    if (/sức khỏe|gym|fitness|eat clean|giảm cân/.test(s)) return 'Sức khỏe';
+    return 'Đời sống';
+  }
+
+  function inferTierLocal(followersStrOrNum) {
+    let n = 0;
+    if (typeof followersStrOrNum === 'number') n = followersStrOrNum;
+    else {
+      const s = String(followersStrOrNum || '').trim().toUpperCase().replace(/,/g, '.');
+      const m = s.match(/(\d+(?:\.\d+)?)\s*([KMB])?/);
+      if (m) {
+        n = parseFloat(m[1]) || 0;
+        if (m[2] === 'K') n *= 1000;
+        else if (m[2] === 'M') n *= 1000000;
+        else if (m[2] === 'B') n *= 1000000000;
+      }
+    }
+    if (n >= 500000) return { tier: 'Macro', count: Math.round(n) };
+    if (n >= 100000) return { tier: 'Mid', count: Math.round(n) };
+    if (n >= 10000) return { tier: 'Micro', count: Math.round(n) };
+    return { tier: 'Nano', count: Math.round(n) };
+  }
+
+  function evaluateKocPotential(koc) {
+    if (!koc) return { score: 0, grade: 'C', label: '', recs: [] };
+    const { count: fCount } = inferTierLocal(koc.followerCount || koc.followers);
+    const eng = Number(koc.growth && koc.growth.avgEngagementRate) || 0;
+    const gmv = Number(koc.growth && koc.growth.prevGmv) || 0;
+    const hasPersona = Boolean(koc.persona && (koc.persona.targetAudience || koc.persona.ageRange || koc.persona.genderSplit || koc.persona.strengths));
+    const vids = Number(koc.videoCount) || (koc.topVideos ? koc.topVideos.length : 0);
+
+    let score = 45;
+    if (fCount >= 100000) score += 20;
+    else if (fCount >= 10000) score += 15;
+    else if (fCount >= 1000) score += 10;
+
+    if (eng >= 5) score += 15;
+    else if (eng >= 2.5) score += 10;
+    else if (eng > 0) score += 5;
+
+    if (gmv >= 5000000) score += 15;
+    else if (gmv > 0) score += 10;
+
+    if (hasPersona) score += 8;
+    if (vids >= 10) score += 5;
+    score = Math.min(98, score);
+
+    const grade = score >= 80 ? 'A' : score >= 65 ? 'B' : 'C';
+    const label = grade === 'A'
+      ? 'Hạng A — Tiềm năng cao · Ưu tiên Chạy thử (Pilot) & Gắn SP TAP chủ lực'
+      : grade === 'B'
+      ? 'Hạng B — Phù hợp Chạy thử (Pilot) test 2–3 mẫu SP TAP'
+      : 'Hạng C — Kênh mới / Thiếu dữ liệu · Bổ sung chân dung & test 1–2 SP giá dễ mua';
+
+    const niche = koc.niche || 'Đa ngành';
+    const recs = [
+      `Đưa vào nhóm ${koc.pilotStage === 'pilot' ? 'Chạy thử (Pilot)' : 'Theo dõi'} với 2–3 sản phẩm từ Kho Link TAP ngành "${niche}" đạt chuẩn HH >10%, Ads >3%.`,
+      fCount < 10000
+        ? 'Kênh Nano: Ưu tiên sản phẩm giá bán mềm (<199K), công dụng trực quan dễ chốt đơn ngẫu hứng và dùng Hook nỗi đau 3 giây đầu.'
+        : 'Kênh có tệp người xem tốt: Khai thác review trải nghiệm thật + so sánh Trước–Sau, sẵn sàng nhân bản 3–5 video nếu SP bắt đầu ra đơn.',
+      !hasPersona
+        ? 'Bổ sung thêm nhân khẩu học (giới tính, độ tuổi, khu vực) từ TikTok Shop Partner Center để ghép đúng tệp khách mua nhất.'
+        : `Tập trung đúng tệp "${koc.persona.targetAudience || niche}" (${koc.persona.genderSplit || '—'} · ${koc.persona.ageRange || '—'}) để tối ưu tỷ lệ chuyển đổi.`,
+      'Bắt buộc gắn Link TAP (Ưu tiên 1) khi gửi link sản phẩm cho KOC và cập nhật lại số liệu định kỳ sau mỗi 7 ngày.'
+    ];
+    return { score, grade, label, recs };
+  }
+
+  async function lookupTikTokChannelLive(rawInput) {
+    const handle = normalizeTikTokHandleInput(rawInput);
+    if (!handle) throw new Error('Vui lòng nhập @username hoặc link kênh TikTok hợp lệ (VD: @halinh.skincare).');
+
+    const channelUrl = `https://www.tiktok.com/@${handle}`;
+    let resultProfile = {
+      handle: '@' + handle,
+      uniqueId: handle,
+      channelUrl,
+      name: handle,
+      avatarUrl: '',
+      bio: '',
+      followerCount: null,
+      followersText: '',
+      heartCount: null,
+      videoCount: null,
+      verified: false,
+      inferredNiche: inferKocNicheLocal(handle),
+      inferredTier: 'Micro',
+      oembedVerified: false,
+      publicStatsFetched: false,
+      fetchedAt: new Date().toISOString(),
+      sourceLabel: 'Thủ công'
+    };
+    let fieldAccess = {
+      name: 'manual',
+      avatarUrl: 'manual',
+      channelUrl: 'auto',
+      followers: 'manual',
+      likesAndVideos: 'manual',
+      niche: 'inferred',
+      topVideos: 'requires_partner_or_manual',
+      demographics: 'requires_partner_permission',
+      gmvAndSales: 'requires_partner_permission'
+    };
+    let needsAppsScriptAuth = false;
+
+    // 1) Try Apps Script v3 server-side lookup (if Cloud Sync is connected)
+    if (isCloudSyncReady()) {
+      try {
+        const res = await callTapApi({ action: 'koc_lookup', input: rawInput });
+        if (res && res.profile) {
+          const p = res.profile;
+          Object.assign(resultProfile, p);
+          if (res.fieldAccess) fieldAccess = res.fieldAccess;
+          if (p.publicStatsFetched) resultProfile.sourceLabel = 'TikTok Công khai + oEmbed (Apps Script)';
+          else if (p.oembedVerified) resultProfile.sourceLabel = 'TikTok oEmbed Chính thức';
+          const notesJoined = Array.isArray(p.notes) ? p.notes.join(' ') : '';
+          if (notesJoined.indexOf('script.external_request') !== -1) {
+            needsAppsScriptAuth = true;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2) Direct browser fallback via official TikTok oEmbed API (Access-Control-Allow-Origin: *)
+    if (!resultProfile.oembedVerified) {
+      try {
+        const oeResp = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(channelUrl)}`, { method: 'GET' });
+        if (oeResp.ok) {
+          const oe = await oeResp.json();
+          if (oe && oe.author_name) {
+            resultProfile.name = String(oe.author_name).trim();
+            resultProfile.oembedVerified = true;
+            resultProfile.sourceLabel = resultProfile.publicStatsFetched
+              ? 'TikTok Công khai + oEmbed'
+              : 'TikTok oEmbed Chính thức (Trực tiếp)';
+            fieldAccess.name = 'auto';
+          }
+          if (oe && oe.author_url) resultProfile.channelUrl = String(oe.author_url).trim();
+          resultProfile.inferredNiche = inferKocNicheLocal(resultProfile.name + ' ' + resultProfile.bio + ' ' + handle);
+        }
+      } catch (_) {}
+    }
+
+    return { profile: resultProfile, fieldAccess, needsAppsScriptAuth };
+  }
+
+  window.fetchKocConnectProfile = async function(e) {
+    if (e) e.preventDefault();
+    const inp = document.getElementById('kocConnectInput');
+    const raw = inp ? inp.value.trim() : kocConnectState.input;
+    kocConnectState.input = raw;
+    if (!raw) {
+      showToast('Hãy nhập ID kênh TikTok (@username hoặc link kênh).', 'warning');
+      return;
+    }
+    kocConnectState.loading = true;
+    kocConnectState.error = '';
+    kocConnectState.createdKocId = '';
+    renderApp();
+
+    try {
+      const data = await lookupTikTokChannelLive(raw);
+      kocConnectState.loading = false;
+      kocConnectState.fetched = data;
+      kocConnectState.needsAppsScriptAuth = data.needsAppsScriptAuth;
+      kocConnectState.topVideosDraft = [];
+      kocConnectState.step = 2;
+      renderApp();
+      showToast(
+        data.profile.oembedVerified || data.profile.publicStatsFetched
+          ? `Đã kết nối thành công kênh ${data.profile.handle} (${data.profile.name})!`
+          : `Đã nhận diện ID ${data.profile.handle}. Bạn có thể bổ sung thêm số liệu và bấm Tạo hồ sơ.`,
+        data.profile.oembedVerified || data.profile.publicStatsFetched ? 'success' : 'info'
+      );
+    } catch (err) {
+      kocConnectState.loading = false;
+      kocConnectState.error = String(err.message || err);
+      renderApp();
+    }
+  };
+
+  window.fetchFeaturedVideoOembed = async function() {
+    const inp = document.getElementById('kocConnectVideoUrl');
+    const url = inp ? inp.value.trim() : '';
+    if (!url || !url.includes('tiktok.com')) {
+      showToast('Hãy dán link 1 video TikTok hợp lệ (VD: https://www.tiktok.com/@.../video/...).', 'warning');
+      return;
+    }
+    try {
+      const resp = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`);
+      let title = 'Video nổi bật TikTok';
+      let thumb = '';
+      if (resp.ok) {
+        const j = await resp.json();
+        if (j.title) title = String(j.title).slice(0, 120);
+        if (j.thumbnail_url) thumb = String(j.thumbnail_url);
+      }
+      kocConnectState.topVideosDraft.push({ url, title, thumbnailUrl: thumb, views: 0 });
+      if (inp) inp.value = '';
+      const box = document.getElementById('kocConnectTopVideosBox');
+      if (box) box.innerHTML = renderTopVideosDraftList();
+      showToast('Đã tự động lấy tiêu đề & ảnh thu nhỏ video từ TikTok!', 'success');
+    } catch (_) {
+      kocConnectState.topVideosDraft.push({ url, title: 'Video nổi bật TikTok', thumbnailUrl: '', views: 0 });
+      if (inp) inp.value = '';
+      const box = document.getElementById('kocConnectTopVideosBox');
+      if (box) box.innerHTML = renderTopVideosDraftList();
+    }
+  };
+
+  window.removeTopVideoDraft = function(idx) {
+    kocConnectState.topVideosDraft.splice(idx, 1);
+    const box = document.getElementById('kocConnectTopVideosBox');
+    if (box) box.innerHTML = renderTopVideosDraftList();
+  };
+
+  function renderTopVideosDraftList() {
+    if (!kocConnectState.topVideosDraft.length) {
+      return '<div style="font-size:12px;color:var(--text-3)">Chưa gắn video nổi bật nào (có thể dán link video TikTok ở trên để tự lấy ảnh &amp; tiêu đề).</div>';
+    }
+    return kocConnectState.topVideosDraft.map((v, i) => `
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-top:6px;font-size:12px">
+        ${v.thumbnailUrl ? `<img src="${esc(v.thumbnailUrl)}" style="width:36px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0" onerror="this.remove()">` : ''}
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(v.title)}</div>
+          <a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener noreferrer" style="font-size:11px">${esc(v.url)}</a>
+        </div>
+        <button type="button" class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="removeTopVideoDraft(${i})">&times;</button>
+      </div>
+    `).join('');
+  }
+
+  window.saveConnectedKocProfile = function(e) {
+    e.preventDefault();
+    const f = e.target;
+    const handle = f.handle.value.trim().startsWith('@') ? f.handle.value.trim() : '@' + f.handle.value.trim();
+    const existing = db.kocs.find(k => normHandle(k.handle) === normHandle(handle));
+    const followersStr = f.followers.value.trim();
+    const { tier: autoTier, count: fCount } = inferTierLocal(followersStr);
+    const now = new Date().toISOString();
+    const gmvVal = Math.max(0, Number(f.gmv.value) || 0);
+    const avgViewsVal = Math.max(0, Number(f.avgViews.value) || 0);
+    const engVal = f.avgEngagementRate.value !== '' ? Number(f.avgEngagementRate.value) : null;
+    const heartVal = f.heartCount && f.heartCount.value !== '' ? Number(f.heartCount.value) : null;
+    const videoVal = f.videoCount && f.videoCount.value !== '' ? Number(f.videoCount.value) : null;
+
+    const snapshot = {
+      date: todayStr(),
+      followers: fCount || 0,
+      followersText: followersStr,
+      likes: heartVal || 0,
+      videos: videoVal || 0,
+      avgViews: avgViewsVal,
+      gmv: gmvVal
+    };
+
+    const payload = {
+      name: f.name.value.trim(),
+      handle,
+      platform: 'TikTok',
+      channelUrl: f.channelUrl.value.trim() || `https://www.tiktok.com/${handle}`,
+      avatarUrl: f.avatarUrl ? f.avatarUrl.value.trim() : '',
+      bio: f.bio ? f.bio.value.trim() : '',
+      followers: followersStr,
+      followerCount: fCount || null,
+      heartCount: heartVal,
+      videoCount: videoVal,
+      niche: f.niche.value.trim() || 'Đa ngành',
+      tier: f.tier.value || autoTier,
+      pilotStage: f.pilotStage.value || 'pilot',
+      staffId: f.staffId.value,
+      phone: f.phone.value.trim(),
+      zalo: f.phone.value.trim(),
+      rating: 4,
+      tags: f.pilotStage.value === 'pilot' ? 'Chạy thử (Pilot), Kết nối tự động' : 'Kết nối tự động',
+      note: f.note.value.trim(),
+      topVideos: kocConnectState.topVideosDraft.slice(),
+      persona: {
+        targetAudience: f.targetAudience.value.trim(),
+        genderSplit: f.genderSplit.value.trim(),
+        ageRange: f.ageRange.value.trim(),
+        region: f.region.value.trim(),
+        behavior: f.behavior.value.trim(),
+        interests: f.interests.value.trim(),
+        strengths: f.strengths.value.trim()
+      },
+      growth: {
+        prevGmv: gmvVal,
+        avgViews: avgViewsVal,
+        avgEngagementRate: engVal
+      },
+      lastSyncedAt: now,
+      syncSource: (kocConnectState.fetched && kocConnectState.fetched.profile.sourceLabel) || 'TikTok'
+    };
+
+    let savedKoc = null;
+    if (existing) {
+      const hist = Array.isArray(existing.growthHistory) ? existing.growthHistory : [];
+      hist.push(snapshot);
+      Object.assign(existing, payload, { growthHistory: hist.slice(-24) });
+      savedKoc = existing;
+      showToast(`Đã cập nhật & đồng bộ lại hồ sơ KOC ${existing.name}!`, 'success');
+    } else {
+      savedKoc = Object.assign({
+        id: uid('koc'),
+        status: 'active',
+        growthHistory: [snapshot],
+        createdAt: now
+      }, payload);
+      db.kocs.unshift(savedKoc);
+      showToast(`Đã tạo hồ sơ & phân tích KOC ${savedKoc.name}!`, 'success');
+    }
+
+    saveDB();
+    kocConnectState.createdKocId = savedKoc.id;
+    kocConnectState.step = 3;
+    renderApp();
+  };
+
+  window.resetKocConnectFlow = function() {
+    kocConnectState.input = '';
+    kocConnectState.fetched = null;
+    kocConnectState.error = '';
+    kocConnectState.step = 1;
+    kocConnectState.createdKocId = '';
+    kocConnectState.topVideosDraft = [];
+    renderApp();
+  };
+
+  /* --- Bulk Import KOCs from CSV / Partner Center / Excel --- */
+  window.loadBulkKocCsvFile = function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function() {
+      kocConnectState.bulkText = String(reader.result || '').replace(/^\uFEFF/, '');
+      parseBulkKocText();
+    };
+    reader.readAsText(file);
+  };
+
+  window.parseBulkKocText = function() {
+    const ta = document.getElementById('bulkKocTextarea');
+    const raw = (ta ? ta.value : kocConnectState.bulkText || '').trim();
+    kocConnectState.bulkText = raw;
+    if (!raw) {
+      kocConnectState.bulkPreview = [];
+      renderApp();
+      return;
+    }
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const sep = lines[0].includes('\t') ? '\t' : ',';
+    const firstCols = splitCsvLine(lines[0], sep).map(c => c.toLowerCase());
+    const hasHeader = firstCols.some(c => /handle|username|creator|koc|id kênh|tên|follower|gmv/.test(c));
+
+    let iHandle = -1, iName = -1, iFol = -1, iNiche = -1, iGmv = -1, iOrders = -1, iEng = -1, iGender = -1, iAge = -1, iRegion = -1, iPhone = -1;
+    if (hasHeader) {
+      firstCols.forEach((h, idx) => {
+        if (iHandle === -1 && /handle|username|id kênh|tiktok id|account/.test(h)) iHandle = idx;
+        else if (iName === -1 && /name|tên|creator|koc|nickname/.test(h)) iName = idx;
+        else if (iFol === -1 && /follower|theo dõi/.test(h)) iFol = idx;
+        else if (iNiche === -1 && /niche|ngành|category|chủ đề/.test(h)) iNiche = idx;
+        else if (iGmv === -1 && /gmv|doanh thu|revenue/.test(h)) iGmv = idx;
+        else if (iOrders === -1 && /order|đơn/.test(h)) iOrders = idx;
+        else if (iEng === -1 && /engag|tương tác/.test(h)) iEng = idx;
+        else if (iGender === -1 && /gender|giới tính/.test(h)) iGender = idx;
+        else if (iAge === -1 && /age|độ tuổi|tuổi/.test(h)) iAge = idx;
+        else if (iRegion === -1 && /region|khu vực|địa lý|tỉnh|city/.test(h)) iRegion = idx;
+        else if (iPhone === -1 && /phone|sđt|zalo|điện thoại/.test(h)) iPhone = idx;
+      });
+    }
+
+    const start = hasHeader ? 1 : 0;
+    const out = [];
+    for (let i = start; i < lines.length; i++) {
+      const cols = splitCsvLine(lines[i], sep);
+      if (!cols.length) continue;
+      let rawHandle = iHandle >= 0 ? (cols[iHandle] || '') : '';
+      let rawName = iName >= 0 ? (cols[iName] || '') : '';
+      if (!hasHeader) {
+        // Simple paste: either "@handle" alone, or "@handle, Name, Followers, Niche, Phone, GMV"
+        if (cols[0].startsWith('@') || cols[0].includes('tiktok.com') || cols.length === 1) {
+          rawHandle = cols[0];
+          rawName = cols[1] || '';
+          iFol = 2; iNiche = 3; iPhone = 4; iGmv = 5;
+        } else {
+          rawName = cols[0];
+          rawHandle = cols[1] || cols[0];
+          iFol = 2; iNiche = 3; iPhone = 4; iGmv = 5;
+        }
+      }
+      const cleanHandle = normalizeTikTokHandleInput(rawHandle || rawName);
+      if (!cleanHandle) continue;
+      const folStr = iFol >= 0 ? (cols[iFol] || '').trim() : '';
+      const nicheStr = iNiche >= 0 ? (cols[iNiche] || '').trim() : '';
+      const gmvNum = iGmv >= 0 ? (Number(String(cols[iGmv] || '').replace(/[^\d.]/g, '')) || 0) : 0;
+      const engNum = iEng >= 0 ? (parseFloat(String(cols[iEng] || '').replace(',', '.').replace(/[^\d.]/g, '')) || null) : null;
+      const exists = db.kocs.some(k => normHandle(k.handle) === normHandle(cleanHandle));
+      out.push({
+        handle: '@' + cleanHandle,
+        name: (rawName || cleanHandle).trim(),
+        followers: folStr,
+        niche: nicheStr || inferKocNicheLocal((rawName || '') + ' ' + cleanHandle),
+        gmv: gmvNum,
+        eng: engNum,
+        gender: iGender >= 0 ? (cols[iGender] || '').trim() : '',
+        age: iAge >= 0 ? (cols[iAge] || '').trim() : '',
+        region: iRegion >= 0 ? (cols[iRegion] || '').trim() : '',
+        phone: iPhone >= 0 ? (cols[iPhone] || '').trim() : '',
+        exists
+      });
+    }
+    kocConnectState.bulkPreview = out;
+    renderApp();
+  };
+
+  window.commitBulkKocImport = function() {
+    if (!kocConnectState.bulkPreview.length) return;
+    const now = new Date().toISOString();
+    const stage = kocConnectState.bulkStage || 'pilot';
+    let added = 0, updated = 0;
+
+    kocConnectState.bulkPreview.forEach(row => {
+      const { tier, count } = inferTierLocal(row.followers);
+      const existing = db.kocs.find(k => normHandle(k.handle) === normHandle(row.handle));
+      const snap = { date: todayStr(), followers: count || 0, followersText: row.followers, gmv: row.gmv || 0 };
+      if (existing) {
+        if (row.followers) { existing.followers = row.followers; existing.followerCount = count || existing.followerCount; existing.tier = tier; }
+        if (row.niche) existing.niche = row.niche;
+        if (row.phone && !existing.phone) { existing.phone = row.phone; existing.zalo = row.phone; }
+        existing.persona = Object.assign(existing.persona || {}, {
+          genderSplit: row.gender || (existing.persona && existing.persona.genderSplit) || '',
+          ageRange: row.age || (existing.persona && existing.persona.ageRange) || '',
+          region: row.region || (existing.persona && existing.persona.region) || ''
+        });
+        existing.growth = Object.assign(existing.growth || {}, {
+          prevGmv: row.gmv || (existing.growth && existing.growth.prevGmv) || 0,
+          avgEngagementRate: row.eng !== null ? row.eng : ((existing.growth && existing.growth.avgEngagementRate) || null)
+        });
+        if (!Array.isArray(existing.growthHistory)) existing.growthHistory = [];
+        existing.growthHistory.push(snap);
+        existing.lastSyncedAt = now;
+        updated++;
+      } else {
+        db.kocs.unshift({
+          id: uid('koc'),
+          name: row.name,
+          handle: row.handle,
+          platform: 'TikTok',
+          channelUrl: `https://www.tiktok.com/${row.handle}`,
+          followers: row.followers,
+          followerCount: count || null,
+          niche: row.niche,
+          tier,
+          pilotStage: stage,
+          staffId: ui.globalStaffId || (db.staff[0] ? db.staff[0].id : ''),
+          rating: 4,
+          phone: row.phone,
+          zalo: row.phone,
+          address: '',
+          tags: stage === 'pilot' ? 'Chạy thử (Pilot), Nhập hàng loạt' : 'Nhập hàng loạt',
+          note: '',
+          persona: { genderSplit: row.gender, ageRange: row.age, region: row.region },
+          growth: { prevGmv: row.gmv || 0, avgEngagementRate: row.eng },
+          growthHistory: [snap],
+          status: 'active',
+          lastSyncedAt: now,
+          syncSource: 'Import CSV / Partner Center',
+          createdAt: now
+        });
+        added++;
+      }
+    });
+
+    saveDB();
+    kocConnectState.bulkText = '';
+    kocConnectState.bulkPreview = [];
+    setView('kocs');
+    showToast(`Đã nhập thành công ${added} KOC mới & cập nhật ${updated} KOC hiện có!`, 'success');
+  };
+
+  /* --- Periodic Re-Sync for Single & All KOCs --- */
+  window.resyncSingleKoc = async function(kocId) {
+    const k = getKocById(kocId);
+    if (!k) return;
+    showToast(`Đang đồng bộ lại dữ liệu TikTok cho ${k.handle}...`, 'info');
+    try {
+      const data = await lookupTikTokChannelLive(k.handle || k.channelUrl);
+      const p = data.profile;
+      const now = new Date().toISOString();
+      if (p.oembedVerified && p.name && p.name !== p.uniqueId) k.name = p.name;
+      if (p.avatarUrl) k.avatarUrl = p.avatarUrl;
+      if (p.channelUrl) k.channelUrl = p.channelUrl;
+      if (p.bio) k.bio = p.bio;
+      if (p.followerCount !== null) {
+        k.followerCount = p.followerCount;
+        k.followers = p.followersText;
+        k.tier = p.inferredTier;
+      }
+      if (p.heartCount !== null) k.heartCount = p.heartCount;
+      if (p.videoCount !== null) k.videoCount = p.videoCount;
+      k.lastSyncedAt = now;
+      k.syncSource = p.sourceLabel;
+      if (!Array.isArray(k.growthHistory)) k.growthHistory = [];
+      k.growthHistory.push({
+        date: todayStr(),
+        followers: k.followerCount || 0,
+        followersText: k.followers || '',
+        likes: k.heartCount || 0,
+        videos: k.videoCount || 0,
+        gmv: (k.growth && k.growth.prevGmv) || 0
+      });
+      k.growthHistory = k.growthHistory.slice(-24);
+      saveDB();
+      renderApp();
+      showToast(`Đã đồng bộ lại dữ liệu ${k.name} (${p.sourceLabel})!`, 'success');
+    } catch (err) {
+      showToast('Lỗi đồng bộ KOC: ' + String(err.message || err), 'danger');
+    }
+  };
+
+  window.resyncAllKocs = async function() {
+    if (!db.kocs.length || kocConnectState.resyncingAll) return;
+    kocConnectState.resyncingAll = true;
+    renderApp();
+    let ok = 0;
+    for (let i = 0; i < db.kocs.length; i++) {
+      const k = db.kocs[i];
+      try {
+        const data = await lookupTikTokChannelLive(k.handle || k.channelUrl);
+        const p = data.profile;
+        if (p.oembedVerified && p.name && p.name !== p.uniqueId) k.name = p.name;
+        if (p.avatarUrl) k.avatarUrl = p.avatarUrl;
+        if (p.followerCount !== null) {
+          k.followerCount = p.followerCount;
+          k.followers = p.followersText;
+          k.tier = p.inferredTier;
+        }
+        if (p.heartCount !== null) k.heartCount = p.heartCount;
+        if (p.videoCount !== null) k.videoCount = p.videoCount;
+        k.lastSyncedAt = new Date().toISOString();
+        if (!Array.isArray(k.growthHistory)) k.growthHistory = [];
+        k.growthHistory.push({ date: todayStr(), followers: k.followerCount || 0, followersText: k.followers || '', likes: k.heartCount || 0, videos: k.videoCount || 0 });
+        k.growthHistory = k.growthHistory.slice(-24);
+        ok++;
+      } catch (_) {}
+    }
+    kocConnectState.resyncingAll = false;
+    saveDB();
+    renderApp();
+    showToast(`Đã đồng bộ định kỳ thành công ${ok}/${db.kocs.length} KOC!`, 'success');
+  };
+
+  function renderFieldAccessBadge(status) {
+    if (status === 'auto') return '<span class="badge badge-success" style="font-size:10.5px">✓ Tự động lấy</span>';
+    if (status === 'inferred') return '<span class="badge badge-primary" style="font-size:10.5px">✨ AI suy luận</span>';
+    return '<span class="badge badge-warning" style="font-size:10.5px">🔒 Cần quyền Partner / Nhập tay</span>';
+  }
+
+  function renderKocConnectView() {
+    const f = kocConnectState.fetched;
+    const prof = f ? f.profile : null;
+    const acc = f ? f.fieldAccess : null;
+    const createdKoc = kocConnectState.createdKocId ? getKocById(kocConnectState.createdKocId) : null;
+    const pot = createdKoc ? evaluateKocPotential(createdKoc) : null;
+
+    return `
+      <div class="trend-banner" style="background:linear-gradient(135deg,var(--primary-soft),var(--surface));border-color:var(--primary-border)">
+        <div style="min-width:260px;flex:1">
+          <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:5px">
+            <span class="badge badge-primary">${ico('sparkles', 12)} KẾT NỐI &amp; THÊM KOC TỰ ĐỘNG</span>
+            <span class="badge badge-success">Nhập ID → Kết nối → Đồng bộ → Phân tích → Đề xuất chiến lược</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-2);line-height:1.5">
+            Chỉ cần nhập <b>@username</b> hoặc <b>link kênh TikTok</b> để tự động lấy thông tin công khai (Tên, Link kênh, Ảnh, Followers/Likes khi công khai) và tạo hồ sơ phân tích ngay. Với các dữ liệu cần quyền riêng (<b>GMV, Nhân khẩu học, Hiệu quả bán hàng</b>), bạn có thể <b>đồng bộ file từ TikTok Shop Partner Center</b> hoặc bổ sung trực tiếp ngay tại đây.
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <a href="https://partner.tiktokshop.com/affiliate-creator/binding-creator?market=7" target="_blank" rel="noopener noreferrer" class="btn btn-xs">${ico('external', 12)} Mở KOC Partner Center</a>
+          <button class="btn btn-xs" onclick="setView('kocs')">Xem DS KOC (${db.kocs.length})</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="seg-tabs">
+          <button class="seg-tab ${kocConnectState.tab === 'single' ? 'active' : ''}" onclick="kocConnectState.tab='single';renderApp()">
+            1. Kết nối KOC theo ID (@username)
+          </button>
+          <button class="seg-tab ${kocConnectState.tab === 'bulk' ? 'active' : ''}" onclick="kocConnectState.tab='bulk';renderApp()">
+            2. Nhập / Đồng bộ hàng loạt (Partner CSV / Sheet)
+          </button>
+          <button class="seg-tab ${kocConnectState.tab === 'sync' ? 'active' : ''}" onclick="kocConnectState.tab='sync';renderApp()">
+            3. Cập nhật định kỳ &amp; Quyền API <span class="seg-count">${db.kocs.length}</span>
+          </button>
+        </div>
+      </div>
+
+      ${kocConnectState.tab === 'single' ? `
+        <!-- Visual 5-Step Progress Strip -->
+        <div class="card" style="padding:12px 14px;margin-bottom:14px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;font-size:12.5px">
+            <div style="padding:8px 10px;border-radius:8px;background:${kocConnectState.step >= 1 ? 'var(--primary-soft)' : 'var(--surface-2)'};border:1px solid ${kocConnectState.step >= 1 ? 'var(--primary-border)' : 'var(--border)'};font-weight:700;color:${kocConnectState.step >= 1 ? 'var(--primary)' : 'var(--text-3)'}">1. Nhập ID kênh</div>
+            <div style="padding:8px 10px;border-radius:8px;background:${kocConnectState.step >= 2 ? 'var(--primary-soft)' : 'var(--surface-2)'};border:1px solid ${kocConnectState.step >= 2 ? 'var(--primary-border)' : 'var(--border)'};font-weight:700;color:${kocConnectState.step >= 2 ? 'var(--primary)' : 'var(--text-3)'}">2. Kết nối &amp; Đồng bộ</div>
+            <div style="padding:8px 10px;border-radius:8px;background:${kocConnectState.step >= 2 ? 'var(--primary-soft)' : 'var(--surface-2)'};border:1px solid ${kocConnectState.step >= 2 ? 'var(--primary-border)' : 'var(--border)'};font-weight:700;color:${kocConnectState.step >= 2 ? 'var(--primary)' : 'var(--text-3)'}">3. Tạo hồ sơ &amp; Pilot</div>
+            <div style="padding:8px 10px;border-radius:8px;background:${kocConnectState.step >= 3 ? 'var(--success-soft)' : 'var(--surface-2)'};border:1px solid ${kocConnectState.step >= 3 ? 'var(--success-border)' : 'var(--border)'};font-weight:700;color:${kocConnectState.step >= 3 ? 'var(--success)' : 'var(--text-3)'}">4. Phân tích Tiềm năng</div>
+            <div style="padding:8px 10px;border-radius:8px;background:${kocConnectState.step >= 3 ? 'var(--success-soft)' : 'var(--surface-2)'};border:1px solid ${kocConnectState.step >= 3 ? 'var(--success-border)' : 'var(--border)'};font-weight:700;color:${kocConnectState.step >= 3 ? 'var(--success)' : 'var(--text-3)'}">5. Chiến lược &amp; SP TAP</div>
+          </div>
+        </div>
+
+        <!-- Step 1: ID Input Bar -->
+        <div class="card" style="padding:16px;margin-bottom:14px">
+          <form onsubmit="fetchKocConnectProfile(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <div class="form-group" style="flex:1;min-width:260px;margin:0">
+              <label class="form-label">Nhập ID kênh TikTok (<code>@username</code>, <code>Channel ID</code> hoặc dán Link kênh TikTok)</label>
+              <input class="form-control" id="kocConnectInput" value="${esc(kocConnectState.input)}" placeholder="VD: @phamhungphs22 hoặc https://www.tiktok.com/@halinh.skincare" required>
+            </div>
+            <button type="submit" class="btn btn-primary" ${kocConnectState.loading ? 'disabled' : ''}>
+              ${ico('search', 15)} ${kocConnectState.loading ? 'Đang tìm & kết nối TikTok...' : 'Tìm kiếm & Kết nối KOC'}
+            </button>
+            ${kocConnectState.step > 1 ? `<button type="button" class="btn" onclick="resetKocConnectFlow()">Nhập KOC khác</button>` : ''}
+          </form>
+          ${kocConnectState.error ? `<div style="margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--danger-soft);color:var(--danger);font-size:12.5px">${esc(kocConnectState.error)}</div>` : ''}
+        </div>
+
+        <!-- Step 2 & 3: Connected Profile Review + Manual Enrichment -->
+        ${prof && kocConnectState.step === 2 ? `
+          <div class="card" style="padding:16px;margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--border)">
+              <div style="display:flex;align-items:center;gap:12px">
+                ${renderKocAvatar({ name: prof.name, avatarUrl: prof.avatarUrl }, 'avatar-lg')}
+                <div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <span style="font-weight:800;font-size:16px">${esc(prof.name)}</span>
+                    <span class="badge badge-primary">${esc(prof.handle)}</span>
+                    <span class="badge ${prof.oembedVerified || prof.publicStatsFetched ? 'badge-success' : 'badge-warning'}">${esc(prof.sourceLabel)}</span>
+                  </div>
+                  <div style="font-size:12.5px;color:var(--text-3);margin-top:2px">
+                    <a href="${esc(safeUrl(prof.channelUrl))}" target="_blank" rel="noopener noreferrer">${esc(prof.channelUrl)} ${ico('external', 11)}</a>
+                    ${prof.bio ? ` · ${esc(prof.bio.slice(0, 90))}` : ''}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            ${kocConnectState.needsAppsScriptAuth ? `
+              <div style="padding:10px 12px;border-radius:9px;background:var(--warning-soft);border:1px solid var(--warning-border);font-size:12.5px;margin-bottom:14px;color:var(--text)">
+                <b>Mẹo mở khóa tự động lấy Followers &amp; Ảnh đại diện:</b> App đã tự lấy Tên &amp; Link kênh qua TikTok oEmbed chính thức. Để cổng <b>KOC Hub Cloud Sync</b> lấy thêm <b>Followers, Tổng Likes, Số Video &amp; Ảnh đại diện</b> công khai, bạn chỉ cần mở Google Apps Script → bấm <b>Chạy</b> 1 lần để cấp quyền <code>external_request</code>.
+              </div>
+            ` : ''}
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:16px">
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>Tên &amp; Link kênh</span>${renderFieldAccessBadge(acc.name)}</div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>Ảnh đại diện &amp; Followers</span>${renderFieldAccessBadge(acc.followers)}</div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>Tệp KH (Tuổi/Giới tính/Khu vực)</span>${renderFieldAccessBadge(acc.demographics)}</div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>GMV &amp; Hiệu quả bán hàng</span>${renderFieldAccessBadge(acc.gmvAndSales)}</div>
+            </div>
+
+            <form class="form-grid" onsubmit="saveConnectedKocProfile(event)">
+              <div class="form-group">
+                <label class="form-label">Tên KOC <span class="req">*</span></label>
+                <input class="form-control" name="name" required value="${esc(prof.name)}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">ID kênh TikTok <span class="req">*</span></label>
+                <input class="form-control" name="handle" required value="${esc(prof.handle)}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Link kênh TikTok</label>
+                <input class="form-control" name="channelUrl" value="${esc(prof.channelUrl)}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Link ảnh đại diện (Avatar URL)</label>
+                <input class="form-control" name="avatarUrl" value="${esc(prof.avatarUrl)}" placeholder="https://...">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Số lượng Followers</label>
+                <input class="form-control" name="followers" value="${esc(prof.followersText)}" placeholder="VD: 45.2K hoặc 120000">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Ngành hàng &amp; Chủ đề nội dung</label>
+                <input class="form-control" name="niche" value="${esc(prof.inferredNiche || 'Đời sống')}" placeholder="Mỹ phẩm, Thời trang, Gia dụng...">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Hạng KOC</label>
+                <select class="form-control" name="tier">
+                  ${['Nano', 'Micro', 'Mid', 'Macro'].map(t => `<option value="${t}" ${prof.inferredTier === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Giai đoạn triển khai</label>
+                <select class="form-control" name="pilotStage">
+                  <option value="pilot" selected>🧪 Đưa vào nhóm Chạy thử (Pilot)</option>
+                  <option value="scaling">🚀 Đang Scale toàn hệ thống</option>
+                  <option value="waiting">Chờ triển khai</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Nhân sự phụ trách</label>
+                <select class="form-control" name="staffId">
+                  <option value="">— Chưa phân công —</option>
+                  ${db.staff.map(st => `<option value="${esc(st.id)}" ${ui.globalStaffId === st.id ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">SĐT / Zalo liên hệ</label>
+                <input class="form-control" name="phone" placeholder="09xx xxx xxx">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tổng Likes / Số Video kênh (nếu có)</label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <input type="number" min="0" class="form-control" name="heartCount" value="${prof.heartCount !== null ? prof.heartCount : ''}" placeholder="Tổng Likes">
+                  <input type="number" min="0" class="form-control" name="videoCount" value="${prof.videoCount !== null ? prof.videoCount : ''}" placeholder="Số Video">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Lượt xem TB / Tương tác (%) <span style="font-weight:400;color:var(--text-3)">(tùy chọn)</span></label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <input type="number" min="0" class="form-control" name="avgViews" placeholder="View TB / vid">
+                  <input type="number" step="0.1" min="0" class="form-control" name="avgEngagementRate" placeholder="Tương tác %">
+                </div>
+              </div>
+
+              <div class="form-group full" style="border-top:1px solid var(--border);padding-top:12px">
+                <div style="font-weight:700;font-size:13px;color:var(--primary);margin-bottom:6px">Bổ sung dữ liệu cần quyền truy cập (Nhân khẩu học, GMV &amp; Video nổi bật — nếu đã có từ Partner Center)</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">GMV gần nhất (VNĐ — nếu được cấp quyền)</label>
+                <input type="number" min="0" class="form-control" name="gmv" placeholder="VD: 15000000">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tệp khách hàng chính</label>
+                <input class="form-control" name="targetAudience" placeholder="VD: Nữ văn phòng, Mẹ bỉm, Gen Z...">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Cơ cấu giới tính người xem</label>
+                <input class="form-control" name="genderSplit" placeholder="VD: 78% Nữ / 22% Nam">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Phân bổ độ tuổi người xem</label>
+                <input class="form-control" name="ageRange" placeholder="VD: 18–34 tuổi">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Khu vực địa lý người xem</label>
+                <input class="form-control" name="region" placeholder="VD: TP.HCM, Hà Nội, Miền Nam">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Hành vi &amp; Sở thích</label>
+                <input class="form-control" name="behavior" placeholder="VD: Hay chốt đơn deal <250K">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Chủ đề người xem quan tâm</label>
+                <input class="form-control" name="interests" placeholder="VD: Review thật, mẹo nhà cửa">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Thế mạnh nội dung</label>
+                <input class="form-control" name="strengths" placeholder="VD: Quay cận chất, nói tự nhiên">
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Video nổi bật của KOC (dán link video TikTok để tự lấy tiêu đề &amp; ảnh qua oEmbed)</label>
+                <div style="display:flex;gap:8px">
+                  <input class="form-control" id="kocConnectVideoUrl" placeholder="https://www.tiktok.com/@.../video/...">
+                  <button type="button" class="btn btn-sm" onclick="fetchFeaturedVideoOembed()">${ico('plus', 13)} Tự lấy video</button>
+                </div>
+                <div id="kocConnectTopVideosBox" style="margin-top:6px">${renderTopVideosDraftList()}</div>
+              </div>
+              <input type="hidden" name="bio" value="${esc(prof.bio)}">
+              <div class="form-group full">
+                <label class="form-label">Ghi chú thêm</label>
+                <textarea class="form-control" name="note" rows="2" placeholder="Ghi chú hợp tác, lịch quay, mức ưu tiên chạy thử...">${esc(prof.bio)}</textarea>
+              </div>
+              <div class="form-group full" style="display:flex;gap:8px;justify-content:flex-end">
+                <button type="button" class="btn" onclick="resetKocConnectFlow()">Hủy</button>
+                <button type="submit" class="btn btn-success">${ico('check', 15)} Tạo hồ sơ &amp; Chạy phân tích KOC ngay</button>
+              </div>
+            </form>
+          </div>
+        ` : ''}
+
+        <!-- Step 4 & 5: Instant Analysis & Strategy Output -->
+        ${createdKoc && pot && kocConnectState.step === 3 ? `
+          <div class="card" style="padding:18px;border-color:var(--success-border);background:linear-gradient(135deg,var(--success-soft),var(--surface))">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+              <div style="display:flex;align-items:center;gap:12px">
+                ${renderKocAvatar(createdKoc, 'avatar-lg')}
+                <div>
+                  <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+                    <span style="font-weight:800;font-size:17px">${esc(createdKoc.name)}</span>
+                    ${pilotStageBadge(createdKoc.pilotStage)}
+                    <span class="badge badge-primary">${esc(createdKoc.handle)}</span>
+                  </div>
+                  <div style="font-size:13px;color:var(--text-2);margin-top:2px">${esc(pot.label)}</div>
+                </div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:11.5px;color:var(--text-3)">Điểm tiềm năng KOC</div>
+                <div style="font-size:26px;font-weight:800;color:var(--success)" class="num">${pot.score}/100 <span style="font-size:14px">(Hạng ${pot.grade})</span></div>
+              </div>
+            </div>
+
+            <div style="padding:12px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--border);margin-bottom:14px">
+              <div style="font-weight:700;font-size:13.5px;margin-bottom:6px;color:var(--primary)">Bước 5 · Đề xuất chiến lược phát triển &amp; Sản phẩm ngay cho ${esc(createdKoc.name)}:</div>
+              <ul style="margin:0 0 0 18px;padding:0;font-size:13px;line-height:1.6">
+                ${pot.recs.map(r => `<li>${esc(r)}</li>`).join('')}
+              </ul>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-sm btn-success" onclick="openTapForKoc('${esc(createdKoc.id)}')">${ico('sparkles', 14)} Tìm SP TAP (Ưu tiên 1) hợp KOC này</button>
+              <button class="btn btn-sm btn-primary" onclick="openAiStudioForKoc('${esc(createdKoc.id)}')">${ico('video', 14)} Tạo Hook &amp; Kịch bản AI</button>
+              <button class="btn btn-sm" onclick="openSampleModal(null,'${esc(createdKoc.id)}')">${ico('plus', 14)} Giao mẫu B4 ngay</button>
+              <button class="btn btn-sm" onclick="openKocDrawer('${esc(createdKoc.id)}','persona')">Mở hồ sơ &amp; Chân dung 9 chiều</button>
+              <button class="btn btn-sm" style="margin-left:auto" onclick="resetKocConnectFlow()">+ Kết nối KOC tiếp theo</button>
+            </div>
+          </div>
+        ` : ''}
+      ` : kocConnectState.tab === 'bulk' ? `
+        <div class="card" style="padding:16px">
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px">Nhập &amp; Đồng bộ hàng loạt KOC từ TikTok Shop Partner Center / Google Sheet / Excel</div>
+          <div style="font-size:12.5px;color:var(--text-2);margin-bottom:12px">
+            Hỗ trợ file CSV xuất từ <b>Partner Center (Creator Management / Creator Analytics)</b> có sẵn <b>GMV, Followers, Giới tính, Độ tuổi, Khu vực</b> — hoặc dán nhanh danh sách <code>@username</code> từ Excel/Google Sheet (tự động cập nhật không trùng lặp nếu KOC đã tồn tại).
+          </div>
+          <div class="form-grid" style="margin-bottom:12px">
+            <div class="form-group">
+              <label class="form-label">1. Tải file CSV / TSV</label>
+              <input type="file" accept=".csv,.tsv,.txt" class="form-control" onchange="loadBulkKocCsvFile(event)">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Gắn giai đoạn triển khai cho đợt nhập này</label>
+              <select class="form-control" onchange="kocConnectState.bulkStage=this.value">
+                <option value="pilot" ${kocConnectState.bulkStage === 'pilot' ? 'selected' : ''}>🧪 Nhóm Chạy thử (Pilot)</option>
+                <option value="waiting" ${kocConnectState.bulkStage === 'waiting' ? 'selected' : ''}>Chờ triển khai</option>
+                <option value="scaling" ${kocConnectState.bulkStage === 'scaling' ? 'selected' : ''}>🚀 Đang Scale</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">2. Hoặc dán danh sách KOC (mỗi dòng 1 KOC: <code>@username, Tên, Followers, Ngành hàng, SĐT, GMV</code> hoặc dán thẳng bảng từ Sheet)</label>
+              <textarea class="form-control" id="bulkKocTextarea" rows="5" placeholder="VD:
+@halinh.skincare, Hà Linh Review, 85K, Mỹ phẩm, 0901234567, 25000000
+@minhthu.home, Minh Thư Gia Dụng, 42K, Gia dụng, 0912345678, 12000000">${esc(kocConnectState.bulkText)}</textarea>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <button type="button" class="btn btn-sm btn-primary" onclick="parseBulkKocText()">${ico('search', 14)} Phân tích danh sách KOC</button>
+            ${kocConnectState.bulkPreview.length > 0 ? `<button type="button" class="btn btn-sm btn-success" onclick="commitBulkKocImport()">${ico('check', 14)} Nhập &amp; Đồng bộ tất cả (${kocConnectState.bulkPreview.length} KOC)</button>` : ''}
+          </div>
+          ${kocConnectState.bulkPreview.length > 0 ? `
+            <div class="table-wrap" style="max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:8px">
+              <table class="data-table" style="font-size:12.5px">
+                <thead><tr><th>ID Kênh</th><th>Tên KOC</th><th>Followers</th><th>Ngành</th><th>GMV</th><th>Nhân khẩu học</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                  ${kocConnectState.bulkPreview.map(r => `
+                    <tr>
+                      <td><b>${esc(r.handle)}</b></td>
+                      <td>${esc(r.name)}</td>
+                      <td class="num">${esc(r.followers || '—')}</td>
+                      <td><span class="tag">${esc(r.niche)}</span></td>
+                      <td class="num">${r.gmv ? fmtMoney(r.gmv) : '—'}</td>
+                      <td>${esc([r.gender, r.age, r.region].filter(Boolean).join(' · ') || '—')}</td>
+                      <td>${r.exists ? '<span class="badge badge-info">Cập nhật</span>' : '<span class="badge badge-success">Thêm mới</span>'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+        </div>
+      ` : `
+        <div class="card" style="padding:16px;margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <div>
+              <div style="font-weight:700;font-size:15px">Cập nhật dữ liệu định kỳ &amp; Lịch sử tăng trưởng KOC</div>
+              <div style="font-size:12.5px;color:var(--text-3)">Bấm đồng bộ định kỳ (mỗi tuần/tháng) để lưu lại mốc Followers, Likes, Video &amp; GMV giúp đo tốc độ tăng trưởng thực tế.</div>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="resyncAllKocs()" ${kocConnectState.resyncingAll || db.kocs.length === 0 ? 'disabled' : ''}>
+              ${ico('refresh', 14)} ${kocConnectState.resyncingAll ? 'Đang đồng bộ...' : `Đồng bộ định kỳ tất cả (${db.kocs.length} KOC)`}
+            </button>
+          </div>
+          ${db.kocs.length === 0 ? '<div style="font-size:13px;color:var(--text-3)">Chưa có KOC nào trong hệ thống. Chuyển sang tab 1 hoặc 2 để kết nối KOC đầu tiên.</div>' : `
+            <div class="table-wrap">
+              <table class="data-table" style="font-size:12.5px">
+                <thead><tr><th>KOC</th><th>Giai đoạn</th><th>Followers / Likes</th><th>Mốc lịch sử</th><th>Lần đồng bộ cuối</th><th style="text-align:right">Thao tác</th></tr></thead>
+                <tbody>
+                  ${db.kocs.map(k => `
+                    <tr>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:8px">
+                          ${renderKocAvatar(k, 'avatar-sm')}
+                          <div><b>${esc(k.name)}</b><div class="cell-sub">${esc(k.handle)}</div></div>
+                        </div>
+                      </td>
+                      <td>${pilotStageBadge(k.pilotStage) || '<span class="tag">Mặc định</span>'}</td>
+                      <td class="num"><b>${esc(k.followers || '—')}</b>${k.heartCount ? ` · ${fmtNum(k.heartCount)} likes` : ''}</td>
+                      <td class="num">${(k.growthHistory || []).length} mốc</td>
+                      <td class="num">${k.lastSyncedAt ? fmtDateTime(k.lastSyncedAt) : 'Chưa đồng bộ'}</td>
+                      <td style="text-align:right">
+                        <button class="btn btn-xs btn-primary" onclick="resyncSingleKoc('${esc(k.id)}')">${ico('refresh', 12)} Đồng bộ</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+
+        <div class="card" style="padding:16px">
+          <div style="font-weight:700;font-size:14.5px;margin-bottom:8px">Trạng thái nguồn dữ liệu &amp; Cơ chế quyền truy cập TikTok</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:12.5px">
+            <div style="padding:10px 12px;border-radius:9px;background:var(--success-soft);border:1px solid var(--success-border)">
+              <div style="font-weight:700;color:var(--success)">1. TikTok Official oEmbed API</div>
+              <div style="margin-top:3px;color:var(--text-2)">Sẵn sàng tức thì — tự xác minh <code>@username</code>, lấy Tên hiển thị, Link kênh và Tiêu đề/Ảnh video nổi bật.</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:9px;background:var(--primary-soft);border:1px solid var(--primary-border)">
+              <div style="font-weight:700;color:var(--primary)">2. Cổng Apps Script (Dữ liệu công khai)</div>
+              <div style="margin-top:3px;color:var(--text-2)">Đọc thông tin công khai (Ảnh đại diện, Followers, Likes, Bio) khi được cấp quyền <code>external_request</code> 1 lần trong Google Apps Script.</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:9px;background:var(--warning-soft);border:1px solid var(--warning-border)">
+              <div style="font-weight:700;color:var(--warning)">3. GMV &amp; Nhân khẩu học (Cần quyền Partner)</div>
+              <div style="margin-top:3px;color:var(--text-2)">TikTok bảo vệ GMV, Đơn hàng, Độ tuổi, Giới tính, Khu vực sau quyền MCN/Creator OAuth → dùng <b>Tab 2 (Import Partner CSV)</b> hoặc <b>bổ sung thủ công</b> ngay trong bước kết nối.</div>
+            </div>
+          </div>
+        </div>
+      `}
+    `;
+  }
 
   /* =========================================================================
      15. TOASTS & KEYBOARD SHORTCUTS
