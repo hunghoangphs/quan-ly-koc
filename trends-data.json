@@ -2,7 +2,7 @@
   "version": 1,
   "sheetId": "1vFvWonFrpSDn3BK6ojopViMdUuAKzErp6lla2vLw2TA",
   "sheetUrl": "https://docs.google.com/spreadsheets/d/1vFvWonFrpSDn3BK6ojopViMdUuAKzErp6lla2vLw2TA/edit",
-  "lastUpdated": "2026-12-08T09:28:00+07:00",
+  "lastUpdated": "2026-12-08T18:30:00+07:00",
   "latestBatch": {
     "date": "2026-12-08",
     "slot": "08:00",
@@ -46,7 +46,9 @@
       "videoHook": "Khăn giấy treo tường bán hơn 3 triệu đơn có gì khác loại thường? Test nhúng nước kéo căng!",
       "productUrl": "https://shop.tiktok.com/view/product/1729716416812582998",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/a6644090396e4ef0971e269669f334b5~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "combo"
+      "unit": "combo",
+      "shopAdsPct": 5,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_02",
@@ -75,7 +77,9 @@
       "videoHook": "Mua 1 tặng 2 cho anh em lười chăm sóc cá nhân — 1 combo dùng trọn bộ từ đầu tới chân!",
       "productUrl": "https://shop.tiktok.com/view/product/1729698184033634529",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/9b2386d14c2d456b8b3f5c8017af62a5~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "combo"
+      "unit": "combo",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_03",
@@ -104,7 +108,9 @@
       "videoHook": "Test bẻ gập đôi đôi dép massage hơn 100K bán nửa triệu đôi xem có êm chân thật không!",
       "productUrl": "https://shop.tiktok.com/view/product/1730510454006974619",
       "imageUrl": "https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/409f7f5085104ad3b004c11f594b6e7a~tplv-o3syd03w52-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "đôi"
+      "unit": "đôi",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_04",
@@ -134,7 +140,9 @@
       "videoHook": "Pha ấm trà mâm xôi 4 vị chỉ hơn 60K — xem màu nước và mùi thơm cho dân văn phòng!",
       "productUrl": "https://shop.tiktok.com/view/product/1730045691084245710",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/1062438616354af3bdea9c115aa27620~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "gói"
+      "unit": "gói",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_05",
@@ -163,7 +171,9 @@
       "videoHook": "Áo thun dài tay 49K bán hơn 1 triệu chiếc — test kéo giãn & phối 3 outfit mùa lạnh!",
       "productUrl": "https://shop.tiktok.com/view/product/1731106974386195274",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/fb2c15a245a14adf9733dd7e236d5728~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "chiếc"
+      "unit": "chiếc",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_06",
@@ -192,7 +202,9 @@
       "videoHook": "Combo bổ sung kẽm nhập khẩu Pháp kèm quà tặng 100ml giá chỉ hơn 130K!",
       "productUrl": "https://shop.tiktok.com/view/product/1730999668202965579",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/51f40d57504c4f099c64e1a81aacecbd~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "hộp"
+      "unit": "hộp",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_07",
@@ -221,7 +233,9 @@
       "videoHook": "Combo 10,4kg nước giặt hoa anh đào giá hơn 200K — tính ra mỗi lần giặt tốn bao nhiêu?",
       "productUrl": "https://shop.tiktok.com/view/product/1734654829624133436",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/0974c12dcd824388832bdb54e4e40634~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "bộ"
+      "unit": "bộ",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_08",
@@ -250,7 +264,9 @@
       "videoHook": "Túi nước giặt 5,2kg siêu đậm đặc nhà Baby Bliss — test lưu hương sau khi phơi cả ngày!",
       "productUrl": "https://shop.tiktok.com/view/product/1735157466147423970",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/393b858f15f44d67958c7bbc407893fa~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "túi"
+      "unit": "túi",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_09",
@@ -279,7 +295,9 @@
       "videoHook": "Chấm xoài non với muối tiêu sọ lá chanh Tây Ninh 29K — nghe tiếng giòn là muốn đặt ngay!",
       "productUrl": "https://shop.tiktok.com/view/product/1736776413738010154",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/5d0921ec3cf845cf8f6a9b337693808b~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "hũ"
+      "unit": "hũ",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_10",
@@ -308,7 +326,9 @@
       "videoHook": "Mặt nạ ngủ 150 thanh giá chưa tới 85K bán hơn 120K đơn — test độ ẩm sáng hôm sau!",
       "productUrl": "https://shop.tiktok.com/view/product/1736124208046704610",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/5eb436ca2f5a4d16a21694122703b44c~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "hộp"
+      "unit": "hộp",
+      "shopAdsPct": 5,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_11",
@@ -337,7 +357,9 @@
       "videoHook": "Săn giày Kappa chính hãng Hoàng Phúc bản bán online — mở hộp & lên chân đi bộ cả ngày!",
       "productUrl": "https://shop.tiktok.com/view/product/1732410486590310305",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/9abeb46780354594836be9a42e8bb45c~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "đôi"
+      "unit": "đôi",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_12",
@@ -366,7 +388,9 @@
       "videoHook": "Mũi tẹt thành mũi cao sau 10 giây chỉ với 1 cây bút 2 đầu SHEGLAM!",
       "productUrl": "https://shop.tiktok.com/view/product/1731168435154618120",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/069e6ab7474e41408fd648886b5ca648~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "cây"
+      "unit": "cây",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_13",
@@ -394,7 +418,9 @@
       "videoHook": "Test che vết thâm mụn nửa mặt bằng Cushion 3in1 giá hơn 170K xem độ bám sau 6 tiếng!",
       "productUrl": "https://shop.tiktok.com/view/product/1731976002342454843",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/2d344ca7501e45f7810e50e5c23ca6f9~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "hộp"
+      "unit": "hộp",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_14",
@@ -422,7 +448,9 @@
       "videoHook": "Đổ thẳng ly nước lên áo khoác bomber 110K bán hơn 700K chiếc xem có thấm không!",
       "productUrl": "https://shop.tiktok.com/view/product/1730714845191310169",
       "imageUrl": "https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/f90d592927b94952bd0bd30bfe4cc000~tplv-o3syd03w52-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "chiếc"
+      "unit": "chiếc",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_15",
@@ -450,7 +478,9 @@
       "videoHook": "Áo giữ nhiệt cổ 5cm cho bé từ 8–30kg chỉ 25K — kiểm tra chất vải lót nỉ trước khi mua cả lố!",
       "productUrl": "https://shop.tiktok.com/view/product/1730979460478109719",
       "imageUrl": "https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/93134190461041f0857f3ce218da2653~tplv-o3syd03w52-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "chiếc"
+      "unit": "chiếc",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_16",
@@ -478,7 +508,9 @@
       "videoHook": "Makeup đi tiệc Noel nhanh gọn chỉ với 1 bảng mắt 12 ô + bắt sáng chưa tới 200K!",
       "productUrl": "https://shop.tiktok.com/view/product/1735862510642562068",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/b1cb47a119fb454885d81f12f6832d10~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "bảng"
+      "unit": "bảng",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_17",
@@ -507,7 +539,9 @@
       "videoHook": "Lên ốp vân sóng MagSafe cho iPhone 17 Pro Max — test độ bám nam châm và cảm giác cầm tay!",
       "productUrl": "https://shop.tiktok.com/view/product/1736671990512321835",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/03fe3226a3aa4f65835e0cde608d1458~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "chiếc"
+      "unit": "chiếc",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_18",
@@ -535,7 +569,9 @@
       "videoHook": "Thùng 10 bịch giấy gấu 100K bán hơn 1 triệu thùng — mở kiểm tra độ dày từng tờ!",
       "productUrl": "https://shop.tiktok.com/view/product/1735636051366479647",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/66b1eeca39f54b28af80b0459ea4bc98~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "thùng"
+      "unit": "thùng",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_19",
@@ -563,7 +599,9 @@
       "videoHook": "Túi ô trám HAPAS 4.9 sao đựng vừa những gì? Phối thử 2 set đồ đi làm & đi tiệc!",
       "productUrl": "https://shop.tiktok.com/view/product/1729418786826324731",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/4eaa71c6837a4204ab7b33aae1c4d9a8~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "chiếc"
+      "unit": "chiếc",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     },
     {
       "id": "tr_pc_20261208_20",
@@ -590,7 +628,9 @@
       "videoHook": "Test nướng gà nguyên con trong nồi chiên không dầu Gaabor 6.5L bản độc quyền dưới 1 triệu!",
       "productUrl": "https://shop.tiktok.com/view/product/1729627724423137715",
       "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/4432c67521044820b78928011b4f0184~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
-      "unit": "chiếc"
+      "unit": "chiếc",
+      "shopAdsPct": null,
+      "seasonNote": "Tháng 12: Cao điểm mùa lạnh, Noel & mua sắm cận Tết"
     }
   ],
   "weeklySummaries": [

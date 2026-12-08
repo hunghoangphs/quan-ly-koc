@@ -1714,7 +1714,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       careLogs: [],
       trendDecisions: {},
       customTrends: [],
-      cachedTrendFeed: null
+      cachedTrendFeed: null,
+      productEvaluations: {},
+      sampleRequests: [],
+      meta: { updatedAt: '' }
     };
   }
 
@@ -1927,7 +1930,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       careLogs,
       trendDecisions: {},
       customTrends: [],
-      cachedTrendFeed: null
+      cachedTrendFeed: null,
+      productEvaluations: {},
+      sampleRequests: [],
+      meta: { updatedAt: '' }
     };
   }
 
@@ -1960,6 +1966,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         trendDecisions: (parsed.trendDecisions && typeof parsed.trendDecisions === 'object') ? parsed.trendDecisions : {},
         customTrends: Array.isArray(parsed.customTrends) ? parsed.customTrends : [],
         cachedTrendFeed: parsed.cachedTrendFeed || null,
+        productEvaluations: (parsed.productEvaluations && typeof parsed.productEvaluations === 'object') ? parsed.productEvaluations : {},
+        sampleRequests: Array.isArray(parsed.sampleRequests) ? parsed.sampleRequests : [],
         meta: (parsed.meta && typeof parsed.meta === 'object') ? parsed.meta : { updatedAt: '' }
       };
     } catch (e) {
@@ -2016,10 +2024,12 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       category: '',
       type: '',
       status: 'pending', // pending | approved | dismissed | all
+      rule: '', // '' | base10 | strict | gradeA
       date: '',
       slot: '',
       sort: 'score' // score | commission | growth | price
     },
+    sourcingFilter: '', // '' | not_contacted | contacted | negotiating | approved | shipped | rejected
     trendWeek: '',
     trendLoading: false,
     productSearch: '',
@@ -2232,7 +2242,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       shippingOrPendingOrders: 0,
       onTimeDone: 0,
       checkedOnTime: 0,
-      totalViews: 0
+      totalViews: 0,
+      totalGmv: 0,
+      totalOrders: 0,
+      totalCommission: 0
     };
     for (const s of samplesList) {
       const m = computeSampleMetrics(s);
@@ -2248,6 +2261,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       agg.videosPosted += m.videosPosted;
       agg.videosPending += m.videosPending;
       agg.totalViews += m.totalViews;
+      agg.totalGmv += Number(s.partnerGmv) || 0;
+      agg.totalOrders += Number(s.partnerOrders) || 0;
+      agg.totalCommission += Number(s.commissionEarned) || 0;
       if (m.isDone) {
         agg.completedOrders++;
         if (m.onTime !== null) {
@@ -2258,7 +2274,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         agg.overdueOrders++;
       } else if (m.isDueSoon) {
         agg.dueSoonOrders++;
-      } else if (s.shippingStatus === 'pending' || s.shippingStatus === 'shipping') {
+      } else if (s.shippingStatus === 'pending' || s.shippingStatus === 'shipping' || s.shippingStatus === 'delivering') {
         agg.shippingOrPendingOrders++;
       } else {
         agg.waitingOrders++;
@@ -2269,6 +2285,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     agg.videoRate = agg.videosRequired > 0 ? Math.round((agg.videosPosted / agg.videosRequired) * 100) : 0;
     agg.sampleRate = agg.qtySent > 0 ? Math.round((agg.samplesCompleted / agg.qtySent) * 100) : 0;
     agg.onTimeRate = agg.checkedOnTime > 0 ? Math.round((agg.onTimeDone / agg.checkedOnTime) * 100) : null;
+    agg.avgGmvPerVideo = agg.videosPosted > 0 ? Math.round(agg.totalGmv / agg.videosPosted) : 0;
     return agg;
   }
 
@@ -2353,12 +2370,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
      6. NAVIGATION & SHELL RENDERING
      ========================================================================= */
   const NAV_ITEMS = [
-    { id: 'dashboard', label: 'Tổng quan', short: 'Tổng quan', icon: 'dashboard', sub: 'Toàn cảnh mẫu sản phẩm, tiến độ KOC và hiệu suất đội ngũ' },
-    { id: 'alerts', label: 'Nhắc nhở & Đôn đốc', short: 'Nhắc nhở', icon: 'bell', sub: 'Xử lý kịp thời các mẫu quá hạn, sắp đến hạn và KOC chưa lên video' },
-    { id: 'trends', label: 'Xu hướng TikTok', short: 'Xu hướng', icon: 'flame', sub: 'Đề xuất sản phẩm bán chạy, gợi ý nhập mẫu KOC (08:00 & 14:00) và tổng hợp tuần' },
-    { id: 'samples', label: 'Phiếu gửi mẫu', short: 'Mẫu SP', icon: 'box', sub: 'Theo dõi chi tiết từng mẫu đã gửi, đã nhận, đã lên video và tồn đọng' },
-    { id: 'kocs', label: 'Hồ sơ KOC', short: 'KOC', icon: 'users', sub: 'Tiến độ riêng từng KOC, đánh giá hợp tác và lịch sử chăm sóc' },
-    { id: 'products', label: 'Sản phẩm mẫu', short: 'Sản phẩm', icon: 'tag', sub: 'Danh mục sản phẩm, tồn kho mẫu và hiệu quả chuyển đổi ra video' },
+    { id: 'dashboard', label: 'Tổng quan & B6', short: 'Tổng quan', icon: 'dashboard', sub: 'Toàn cảnh quy trình B1–B6, tiến độ KOC và đánh giá hiệu quả đơn hàng (GMV)' },
+    { id: 'alerts', label: 'Nhắc nhở & Đôn đốc', short: 'Nhắc nhở', icon: 'bell', sub: 'Xử lý kịp thời các đơn quá hạn, sắp đến hạn và KOC chưa lên video' },
+    { id: 'trends', label: 'B1–B2: Tìm & Chấm SP', short: 'Xu hướng', icon: 'flame', sub: 'Tìm kiếm sản phẩm TikTok (HH >10%, Ads >3%), chấm điểm 11 tiêu chí & 5 trụ cột' },
+    { id: 'sourcing', label: 'B3: Xin mẫu Shop', short: 'Xin mẫu', icon: 'phone', sub: 'Liên hệ nhà bán hàng xin mẫu ngoài, theo dõi duyệt mẫu và chuyển sang phân bổ KOC' },
+    { id: 'samples', label: 'B4–B5: Đơn mẫu & Video', short: 'Mẫu SP', icon: 'box', sub: 'Phân bổ KOC, theo dõi mã vận đơn, đưa vào Partner và check video theo Product ID' },
+    { id: 'kocs', label: 'Hồ sơ KOC', short: 'KOC', icon: 'users', sub: 'Tiến độ riêng từng KOC, đánh giá hợp tác, hiệu quả đơn hàng và lịch sử chăm sóc' },
+    { id: 'products', label: 'Sản phẩm mẫu & B6', short: 'Sản phẩm', icon: 'tag', sub: 'Danh mục sản phẩm, xếp hạng B2 (A/B/C), tồn kho mẫu và hiệu quả đơn hàng B6' },
     { id: 'staff', label: 'Nhân sự & Phân công', short: 'Nhân sự', icon: 'briefcase', sub: 'Phân công KOC rõ ràng và đo lường hiệu suất từng nhân sự' }
   ];
 
@@ -2390,16 +2408,19 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const urgentCount = allAlerts.filter(a => a.group === 'overdue' || a.group === 'due_soon').length;
     const totalAlerts = allAlerts.length;
     const pendingTrends = getPendingTrendsCount();
+    const activeSourcing = (db.sampleRequests || []).filter(r => r.status !== 'shipped' && r.status !== 'rejected').length;
 
     const navEl = document.getElementById('sidebarNav');
     navEl.innerHTML = `
-      <div class="nav-section-label">Điều hành chính</div>
+      <div class="nav-section-label">Quy trình B1 → B6</div>
       ${NAV_ITEMS.map(item => {
         let badge = '';
         if (item.id === 'alerts' && totalAlerts > 0) {
           badge = `<span class="nav-badge ${urgentCount === 0 ? 'muted' : ''}">${totalAlerts}</span>`;
         } else if (item.id === 'trends' && pendingTrends > 0) {
           badge = `<span class="nav-badge" style="background:var(--primary)">${pendingTrends}</span>`;
+        } else if (item.id === 'sourcing' && activeSourcing > 0) {
+          badge = `<span class="nav-badge" style="background:var(--warning)">${activeSourcing}</span>`;
         } else if (item.id === 'samples') {
           const pending = computeAggregate(getScopedSamples()).samplesPending;
           if (pending > 0) badge = `<span class="nav-badge muted">${pending}</span>`;
@@ -2428,7 +2449,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           ${badge}
         </button>`;
     }).join('') + `
-      <button class="bnav-item ${ui.view === 'kocs' || ui.view === 'products' || ui.view === 'staff' ? 'active' : ''}" onclick="openMobileSidebar()">
+      <button class="bnav-item ${ui.view === 'sourcing' || ui.view === 'kocs' || ui.view === 'products' || ui.view === 'staff' ? 'active' : ''}" onclick="openMobileSidebar()">
         ${ico('menu', 19)}
         <span>Thêm</span>
       </button>
@@ -2458,6 +2479,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     if (ui.view === 'dashboard') root.innerHTML = renderDashboard();
     else if (ui.view === 'alerts') root.innerHTML = renderAlertsView();
     else if (ui.view === 'trends') root.innerHTML = renderTrendsView();
+    else if (ui.view === 'sourcing') root.innerHTML = renderSourcingView();
     else if (ui.view === 'samples') root.innerHTML = renderSamplesView();
     else if (ui.view === 'kocs') root.innerHTML = renderKocsView();
     else if (ui.view === 'products') root.innerHTML = renderProductsView();
@@ -2622,6 +2644,23 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </div>
           <div class="kpi-value num" style="color:${agg.dueSoonOrders > 0 ? 'var(--warning)' : 'inherit'}">${fmtNum(agg.dueSoonOrders)}</div>
           <div class="kpi-sub">Trong ${db.settings.dueSoonDays} ngày tới · Nhận lâu: ${agg.staleReceivedOrders}</div>
+        </div>
+      </div>
+
+      <!-- B6: Đánh giá hiệu quả đơn hàng & Quy trình B1-B6 -->
+      <div class="summary-strip" style="justify-content:space-between;align-items:center;margin-bottom:18px">
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+          <span class="badge badge-primary">B6 · Hiệu quả đơn hàng</span>
+          <div class="summary-item"><span class="lbl">Tổng GMV:</span><span class="val num" style="color:var(--success)">${fmtMoney(agg.totalGmv)}</span></div>
+          <div class="summary-item"><span class="lbl">Tổng đơn hàng:</span><span class="val num">${fmtNum(agg.totalOrders)}</span></div>
+          <div class="summary-item"><span class="lbl">Hoa hồng ghi nhận:</span><span class="val num" style="color:var(--primary)">${fmtMoney(agg.totalCommission)}</span></div>
+          <div class="summary-item"><span class="lbl">GMV TB / Video:</span><span class="val num">${fmtMoney(agg.avgGmvPerVideo)}</span></div>
+          <div class="summary-item"><span class="lbl">B3 Đang xin mẫu Shop:</span><span class="val num">${(db.sampleRequests || []).filter(r => r.status !== 'shipped' && r.status !== 'rejected').length}</span></div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-xs" onclick="setView('trends')">B1–B2: Tìm &amp; Chấm SP</button>
+          <button class="btn btn-xs" onclick="setView('sourcing')">B3: Xin mẫu Shop</button>
+          <button class="btn btn-xs btn-primary" onclick="setView('samples')">B4–B6: Đơn &amp; GMV</button>
         </div>
       </div>
 
@@ -3066,6 +3105,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                         <div class="row-actions">
                           ${!m.cancelled && s.shippingStatus !== 'received' ? `<button class="btn btn-xs btn-success" onclick="markSampleReceived('${esc(s.id)}')" title="Xác nhận KOC đã nhận hàng">${ico('check', 13)} Nhận</button>` : ''}
                           ${!m.cancelled ? `<button class="btn btn-xs btn-primary" onclick="openVideoModal('${esc(s.id)}')" title="Cập nhật video đã đăng">${ico('video', 13)} Video</button>` : ''}
+                          ${!m.cancelled ? `<button class="btn btn-xs" onclick="openOrderPerfModal('${esc(s.id)}')" title="B6: Cập nhật GMV, số đơn & hoa hồng">B6: GMV</button>` : ''}
                           <button class="btn btn-xs btn-ghost" onclick="openSampleModal('${esc(s.id)}')" title="Sửa đơn mẫu">${ico('edit', 14)}</button>
                           <button class="btn btn-xs btn-ghost" onclick="deleteSample('${esc(s.id)}')" title="Xóa đơn" style="color:var(--danger)">${ico('trash', 14)}</button>
                         </div>
@@ -3115,6 +3155,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                   ${!m.cancelled && s.shippingStatus !== 'received' ? `<button class="btn btn-sm btn-success" onclick="markSampleReceived('${esc(s.id)}')">${ico('check', 14)} Đã nhận</button>` : ''}
                   ${pid ? `<button class="btn btn-sm btn-warning" onclick="openPartnerCheckById('${esc(pid)}')">${ico('search', 14)} Check ID</button>` : ''}
                   ${!m.cancelled ? `<button class="btn btn-sm btn-primary" onclick="openVideoModal('${esc(s.id)}')">${ico('video', 14)} Video (${m.videosPosted}/${m.videosRequired})</button>` : ''}
+                  ${!m.cancelled ? `<button class="btn btn-sm" onclick="openOrderPerfModal('${esc(s.id)}')">B6: GMV</button>` : ''}
                   <button class="btn btn-sm" onclick="openSampleModal('${esc(s.id)}')">${ico('edit', 14)} Sửa</button>
                   <button class="btn btn-sm btn-danger" onclick="deleteSample('${esc(s.id)}')">${ico('trash', 14)}</button>
                 </div>
@@ -3556,19 +3597,21 @@ textarea.form-control { resize: vertical; min-height: 76px; }
               <thead>
                 <tr>
                   <th>Sản phẩm &amp; SKU</th>
-                  <th>Danh mục</th>
+                  <th>Danh mục &amp; B2</th>
                   <th>Giá trị</th>
                   <th>Tồn kho mẫu</th>
-                  <th>Đã gửi KOC</th>
-                  <th>KOC đã nhận</th>
-                  <th>Đã lên video</th>
-                  <th>Mẫu tồn đọng</th>
+                  <th>Đã gửi / Nhận</th>
+                  <th>Đã lên / Tồn</th>
                   <th>Tỷ lệ ra video</th>
+                  <th>Hiệu quả B6 (GMV)</th>
                   <th style="text-align:right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                ${list.map(({ product: p, stat }) => `
+                ${list.map(({ product: p, stat }) => {
+                  const evKey = p.sku || p.id;
+                  const ev = getProductEval(evKey);
+                  return `
                   <tr>
                     <td>
                       <div class="prod-inline-cell">
@@ -3583,13 +3626,19 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                         </div>
                       </div>
                     </td>
-                    <td><span class="tag">${esc(p.category || 'Khác')}</span></td>
+                    <td>
+                      <span class="tag">${esc(p.category || 'Khác')}</span>
+                      <div style="margin-top:4px">
+                        ${ev ? `<span class="badge ${ev.grade === 'A' ? 'badge-success' : ev.grade === 'B' ? 'badge-warning' : 'badge-danger'}">Hạng ${ev.grade} · ${ev.totalScore}đ</span>` : '<span class="cell-sub">Chưa chấm B2</span>'}
+                      </div>
+                    </td>
                     <td class="num">${fmtMoney(p.price)}</td>
                     <td class="num"><b>${fmtNum(p.stock)}</b> ${esc(p.unit || 'mẫu')}</td>
-                    <td class="num"><b>${fmtNum(stat.qtySent)}</b></td>
-                    <td class="num">${fmtNum(stat.qtyReceived)}</td>
-                    <td class="num" style="color:var(--success);font-weight:700">${fmtNum(stat.samplesCompleted)}</td>
-                    <td class="num" style="color:${stat.samplesPending > 0 ? 'var(--warning)' : 'var(--text-3)'};font-weight:700">${fmtNum(stat.samplesPending)}</td>
+                    <td class="num"><b>${fmtNum(stat.qtySent)}</b> / ${fmtNum(stat.qtyReceived)}</td>
+                    <td class="num">
+                      <span style="color:var(--success);font-weight:700">${fmtNum(stat.samplesCompleted)}</span> /
+                      <span style="color:${stat.samplesPending > 0 ? 'var(--warning)' : 'var(--text-3)'};font-weight:700">${fmtNum(stat.samplesPending)}</span>
+                    </td>
                     <td style="min-width:110px">
                       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
                         <span class="num"><b>${stat.sampleRate}%</b></span>
@@ -3597,15 +3646,20 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                       </div>
                       <div class="progress-wrap"><div class="progress-fill ${stat.sampleRate >= 70 ? 'success' : ''}" style="width:${stat.sampleRate}%"></div></div>
                     </td>
+                    <td class="num">
+                      <div style="font-weight:700;color:${stat.totalGmv > 0 ? 'var(--success)' : 'var(--text-3)'}">${stat.totalGmv > 0 ? fmtMoney(stat.totalGmv) : '—'}</div>
+                      ${stat.totalOrders > 0 ? `<div class="cell-sub">${fmtNum(stat.totalOrders)} đơn</div>` : ''}
+                    </td>
                     <td>
                       <div class="row-actions">
-                        <button class="btn btn-xs btn-primary" onclick="openSampleModal(null, null, '${esc(p.id)}')">${ico('plus', 13)} Giao mẫu</button>
+                        <button class="btn btn-xs btn-warning" onclick="openProductEvalModal('${esc(evKey)}', '', '${esc(p.id)}')" title="B2: Chấm điểm 11 tiêu chí & 5 trụ cột">B2</button>
+                        <button class="btn btn-xs btn-primary" onclick="openSampleModal(null, null, '${esc(p.id)}')">${ico('plus', 13)} Giao B4</button>
                         <button class="btn btn-xs btn-ghost" onclick="openProductModal('${esc(p.id)}')">${ico('edit', 14)}</button>
                         <button class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="deleteProduct('${esc(p.id)}')">${ico('trash', 14)}</button>
                       </div>
                     </td>
-                  </tr>
-                `).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -4996,6 +5050,14 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       if (f.status && f.status !== 'all' && st !== f.status) return false;
       if (f.category && it.category !== f.category) return false;
       if (f.type && it.type !== f.type) return false;
+      if (f.rule) {
+        const ev = getProductEval(it.sku || it.id);
+        const baseC = ev && ev.baseCommPct !== undefined ? Number(ev.baseCommPct) : (Number(it.commissionPct) || 0);
+        const adsC = ev && ev.adsCommPct !== undefined && ev.adsCommPct !== '' ? Number(ev.adsCommPct) : (it.shopAdsPct !== null && it.shopAdsPct !== undefined ? Number(it.shopAdsPct) : 0);
+        if (f.rule === 'base10' && !(baseC > 10)) return false;
+        if (f.rule === 'strict' && !(baseC > 10 && adsC > 3)) return false;
+        if (f.rule === 'gradeA' && (!ev || ev.grade !== 'A')) return false;
+      }
       if (!ignoreDateSlot && f.date && it.date !== f.date) return false;
       if (!ignoreDateSlot && f.slot && it.slot !== f.slot) return false;
       if (q) {
@@ -5069,6 +5131,12 @@ textarea.form-control { resize: vertical; min-height: 76px; }
               <option value="">Mọi phân loại</option>
               <option value="bestseller" ${ui.trendFilters.type === 'bestseller' ? 'selected' : ''}>Bán chạy / Tăng trưởng mạnh</option>
               <option value="sample_pick" ${ui.trendFilters.type === 'sample_pick' ? 'selected' : ''}>Gợi ý nhập mẫu mới KOC</option>
+            </select>
+            <select class="filter-select" onchange="setTrendFilter('rule', this.value)">
+              <option value="">Mọi mức hoa hồng / B2</option>
+              <option value="base10" ${ui.trendFilters.rule === 'base10' ? 'selected' : ''}>HH cơ bản &gt; 10%</option>
+              <option value="strict" ${ui.trendFilters.rule === 'strict' ? 'selected' : ''}>Đạt chuẩn cứng (HH &gt;10% &amp; Ads &gt;3%)</option>
+              <option value="gradeA" ${ui.trendFilters.rule === 'gradeA' ? 'selected' : ''}>Đã chấm Hạng A (B2)</option>
             </select>
             <select class="filter-select" onchange="setTrendFilter('status', this.value)">
               <option value="pending" ${ui.trendFilters.status === 'pending' ? 'selected' : ''}>Chờ duyệt (${pendingTotal})</option>
@@ -5308,9 +5376,22 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
   function renderTrendCard(it) {
     const status = getTrendStatus(it.id);
-    const scoreCls = (Number(it.score) || 0) >= 90 ? '' : 'mid';
+    const evKey = it.sku || it.id;
+    const ev = getProductEval(evKey);
+    const displayScore = ev ? ev.totalScore : (it.score || 85);
+    const scoreCls = displayScore >= 85 ? '' : 'mid';
     const isPick = it.type === 'sample_pick';
     const link = safeUrl(it.productUrl);
+    const baseComm = (ev && ev.baseCommPct !== undefined && ev.baseCommPct !== '') ? Number(ev.baseCommPct) : (Number(it.commissionPct) || 0);
+    const adsComm = (ev && ev.adsCommPct !== undefined && ev.adsCommPct !== '') ? Number(ev.adsCommPct) : (it.shopAdsPct !== null && it.shopAdsPct !== undefined ? Number(it.shopAdsPct) : null);
+    const baseOk = baseComm > 10;
+    const adsOk = adsComm !== null && adsComm > 3;
+
+    let evalBadge = '';
+    if (ev) {
+      const gCls = ev.grade === 'A' ? 'badge-success' : ev.grade === 'B' ? 'badge-warning' : 'badge-danger';
+      evalBadge = `<span class="badge ${gCls}">B2: Hạng ${ev.grade} (${ev.passedCount}/11)</span>`;
+    }
 
     return `
       <div class="trend-card ${status}">
@@ -5320,8 +5401,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
               ${ico(isPick ? 'sparkles' : 'flame', 12)} ${isPick ? 'Gợi ý nhập mẫu KOC' : 'Bán chạy / Tăng trưởng'}
             </span>
             <span class="tag">${esc(it.category || 'Đa ngành')}</span>
+            ${evalBadge}
           </div>
-          <span class="trend-score num ${scoreCls}" title="Điểm tiềm năng tổng hợp 5 tiêu chí">${it.score || 85}/100</span>
+          <span class="trend-score num ${scoreCls}" title="Điểm đánh giá tổng hợp">${displayScore}/100</span>
         </div>
 
         <div class="trend-prod-head">
@@ -5348,8 +5430,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
         <div class="trend-metrics-row num">
           <div><span class="k">Giá bán</span><span class="v">${fmtMoney(it.price)}</span></div>
-          <div><span class="k">Hoa hồng</span><span class="v" style="color:var(--success)">${it.commissionPct || 0}%</span></div>
-          <div><span class="k">Tăng trưởng</span><span class="v" style="color:var(--primary)">+${it.growthPct || 0}%</span></div>
+          <div><span class="k">HH cơ bản (&gt;10%)</span><span class="v" style="color:${baseOk ? 'var(--success)' : 'var(--warning)'}">${baseComm}% ${baseOk ? '✓' : ''}</span></div>
+          <div><span class="k">HH QC Ads (&gt;3%)</span><span class="v" style="color:${adsOk ? 'var(--success)' : 'var(--text-3)'}">${adsComm !== null ? adsComm + '%' + (adsOk ? ' ✓' : '') : 'Chưa rõ'}</span></div>
         </div>
 
         ${it.salesSignal ? `<div style="font-size:12.5px;color:var(--text-2)"><b>Tín hiệu:</b> ${esc(it.salesSignal)}</div>` : ''}
@@ -5367,20 +5449,21 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         ` : ''}
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px;border-top:1px solid var(--border)">
+          <button class="btn btn-xs btn-warning" onclick="openProductEvalModal('${esc(evKey)}', '${esc(it.id)}')" title="B2: Chấm điểm 11 tiêu chí Checklist & 5 trụ cột">
+            ${ico('check', 13)} ${ev ? 'Sửa B2' : 'Chấm B2'}
+          </button>
+          <button class="btn btn-xs" onclick="createSampleRequestFromTrend('${esc(it.id)}')" title="B3: Đưa vào danh sách liên hệ Shop xin mẫu">
+            ${ico('phone', 13)} Xin mẫu B3
+          </button>
           ${status === 'approved' ? `
-            <span class="badge badge-success" style="margin-right:auto">${ico('check', 12)} Đã duyệt vào Danh mục</span>
-            <button class="btn btn-xs btn-primary" onclick="approveTrendItem('${esc(it.id)}', true)">${ico('plus', 13)} Giao mẫu KOC</button>
+            <button class="btn btn-xs btn-primary" style="margin-left:auto" onclick="approveTrendItem('${esc(it.id)}', true)">${ico('plus', 13)} Giao KOC (B4)</button>
           ` : status === 'dismissed' ? `
-            <span class="badge badge-neutral" style="margin-right:auto">Đã bỏ qua</span>
-            <button class="btn btn-xs" onclick="resetTrendStatus('${esc(it.id)}')">Khôi phục chờ duyệt</button>
+            <button class="btn btn-xs" style="margin-left:auto" onclick="resetTrendStatus('${esc(it.id)}')">Khôi phục</button>
           ` : `
-            <button class="btn btn-sm btn-primary" style="flex:1" onclick="approveTrendItem('${esc(it.id)}', true)">
-              ${ico('plus', 14)} Duyệt &amp; Giao mẫu KOC
+            <button class="btn btn-xs btn-primary" style="margin-left:auto" onclick="approveTrendItem('${esc(it.id)}', true)">
+              ${ico('plus', 13)} Duyệt &amp; Giao B4
             </button>
-            <button class="btn btn-sm btn-success" onclick="approveTrendItem('${esc(it.id)}', false)" title="Thêm vào Danh mục sản phẩm chính">
-              ${ico('check', 14)} Duyệt
-            </button>
-            <button class="btn btn-sm btn-ghost" onclick="dismissTrendItem('${esc(it.id)}')" title="Bỏ qua đề xuất này">Bỏ qua</button>
+            <button class="btn btn-xs btn-ghost" onclick="dismissTrendItem('${esc(it.id)}')" title="Bỏ qua đề xuất này">Bỏ qua</button>
           `}
         </div>
       </div>
@@ -6365,6 +6448,599 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     const inp = document.getElementById('singlePidInput');
     if (inp) runPartnerProductIdSearch(inp.value);
     showToast(`Đã xác nhận lên video cho đơn ${s.code}!`, 'success');
+  };
+
+  /* =========================================================================
+     14E. B2 (11-CRITERIA CHECKLIST & 5 PILLARS), B3 (XIN MẪU SHOP) & B6 (GMV)
+     ========================================================================= */
+  const B2_CHECKLIST_ITEMS = [
+    { key: 'baseComm', label: 'Hoa hồng cơ bản', req: 'Trên 10%' },
+    { key: 'adsComm', label: 'Hoa hồng quảng cáo (Shop Ads)', req: 'Trên 3%' },
+    { key: 'demand', label: 'Nhu cầu thị trường', req: 'Cao, thiết thực hằng ngày' },
+    { key: 'trend', label: 'Xu hướng TikTok', req: 'Có tiềm năng / dễ viral' },
+    { key: 'season', label: 'Tính mùa vụ', req: 'Phù hợp thời điểm / lễ Tết' },
+    { key: 'competition', label: 'Độ cạnh tranh', req: 'Ưu tiên chưa khai thác nhiều' },
+    { key: 'audience', label: 'Tệp khách hàng', req: 'Phù hợp định hướng kênh' },
+    { key: 'price', label: 'Giá bán', req: 'Hợp lý, dễ chốt đơn' },
+    { key: 'usability', label: 'Khả năng sử dụng', req: 'Dễ dùng, dễ demo video' },
+    { key: 'sales', label: 'Lượt bán', req: 'Có tín hiệu tốt / tăng trưởng' },
+    { key: 'lifecycle', label: 'Vòng đời sản phẩm', req: 'Khai thác nội dung lâu dài' }
+  ];
+
+  const B2_PILLARS = [
+    { key: 'demand', label: '1. Có nhu cầu', desc: 'Khách hàng thực sự cần' },
+    { key: 'market', label: '2. Có thị trường', desc: 'Đủ lượng khách tiềm năng' },
+    { key: 'profit', label: '3. Có lợi nhuận', desc: 'HH >10%, Ads >3%, giá hợp lý' },
+    { key: 'content', label: '4. Có nội dung', desc: 'Dễ quay, nhiều góc khai thác' },
+    { key: 'timing', label: '5. Có thời điểm', desc: 'Đúng trend & mùa vụ hiện tại' }
+  ];
+
+  function getProductEval(key) {
+    if (!key || !db.productEvaluations) return null;
+    return db.productEvaluations[String(key)] || null;
+  }
+
+  window.openProductEvalModal = function(evalKey, trendId, productId) {
+    const trendItem = trendId ? getMergedTrendItems().find(x => x.id === trendId) : null;
+    const prodItem = productId ? getProductById(productId) : null;
+    const key = String(evalKey || (trendItem && (trendItem.sku || trendItem.id)) || (prodItem && (prodItem.sku || prodItem.id)) || '');
+    if (!key) return;
+    const existing = getProductEval(key);
+
+    const pName = (trendItem && trendItem.name) || (prodItem && prodItem.name) || key;
+    const initBaseComm = existing && existing.baseCommPct !== undefined ? existing.baseCommPct : (trendItem ? (trendItem.commissionPct || 0) : '');
+    const initAdsComm = existing && existing.adsCommPct !== undefined ? existing.adsCommPct : (trendItem && trendItem.shopAdsPct !== null && trendItem.shopAdsPct !== undefined ? trendItem.shopAdsPct : '');
+
+    const ck = (existing && existing.checklist) || {
+      baseComm: Number(initBaseComm) > 10,
+      adsComm: Number(initAdsComm) > 3,
+      demand: true,
+      trend: Boolean(trendItem),
+      season: true,
+      competition: Boolean(trendItem && (trendItem.criteria || []).includes('low_comp')),
+      audience: true,
+      price: Boolean(trendItem && Number(trendItem.price) <= 350000),
+      usability: true,
+      sales: Boolean(trendItem && Number(trendItem.growthPct) >= 100),
+      lifecycle: true
+    };
+    const pil = (existing && existing.pillars) || { demand: 4, market: 4, profit: Number(initBaseComm) > 10 ? 4 : 3, content: 4, timing: 4 };
+
+    const body = `
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:11px 14px;margin-bottom:14px">
+        <div style="font-weight:700;font-size:14.5px">${esc(pName)}</div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:2px">Mã / Product ID: ${esc(key)} · Nguyên tắc: Đánh giá tổng thể 5 yếu tố, không chọn chỉ vì hoa hồng cao hay lượt bán nhiều.</div>
+      </div>
+
+      <form id="b2EvalForm" onsubmit="saveProductEvalForm(event, '${esc(key)}', '${esc(trendId || '')}')">
+        <div class="form-grid" style="margin-bottom:14px">
+          <div class="form-group">
+            <label class="form-label">Hoa hồng cơ bản thực tế (%) <span style="color:var(--success)">(Chuẩn &gt; 10%)</span></label>
+            <input type="number" step="0.1" min="0" class="form-control" name="baseCommPct" value="${esc(initBaseComm)}" oninput="syncB2CommissionChecks()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hoa hồng quảng cáo / Shop Ads (%) <span style="color:var(--success)">(Chuẩn &gt; 3%)</span></label>
+            <input type="number" step="0.1" min="0" class="form-control" name="adsCommPct" value="${esc(initAdsComm)}" placeholder="VD: 5" oninput="syncB2CommissionChecks()">
+          </div>
+        </div>
+
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Bảng Checklist 11 tiêu chí đánh giá sản phẩm</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:7px;margin-bottom:16px">
+          ${B2_CHECKLIST_ITEMS.map((c, idx) => `
+            <label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);cursor:pointer;font-size:12.5px">
+              <input type="checkbox" name="ck_${c.key}" id="b2_ck_${c.key}" ${ck[c.key] ? 'checked' : ''} onchange="recalcB2Preview()" style="margin-top:2px">
+              <div><b>${idx + 1}. ${c.label}</b><div style="font-size:11.5px;color:var(--text-3)">Yêu cầu: ${c.req}</div></div>
+            </label>
+          `).join('')}
+        </div>
+
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Chấm điểm tổng thể 5 trụ cột (1–5 điểm / trụ cột)</div>
+        <div class="form-grid" style="margin-bottom:14px">
+          ${B2_PILLARS.map(p => `
+            <div class="form-group">
+              <label class="form-label">${p.label} <span style="font-weight:400;color:var(--text-3)">(${p.desc})</span></label>
+              <select class="form-control" name="pil_${p.key}" onchange="recalcB2Preview()">
+                ${[5,4,3,2,1].map(v => `<option value="${v}" ${Number(pil[p.key] || 4) === v ? 'selected' : ''}>${v}/5 điểm${v === 5 ? ' — Xuất sắc' : v === 4 ? ' — Tốt' : v === 3 ? ' — Khá' : v === 2 ? ' — Yếu' : ' — Không đạt'}</option>`).join('')}
+              </select>
+            </div>
+          `).join('')}
+        </div>
+
+        <div id="b2ScorePreview" style="padding:11px 14px;border-radius:10px;border:1px solid var(--primary-border);background:var(--primary-soft);margin-bottom:12px;font-size:13px"></div>
+
+        <div class="form-group full">
+          <label class="form-label">Nhận xét &amp; Định hướng khai thác nội dung / Mùa vụ</label>
+          <textarea class="form-control" name="note" rows="2" placeholder="VD: Hợp kênh gia dụng tháng 12, dễ quay 3 góc nội dung (unbox, test lực, so sánh)...">${esc(existing ? existing.note : '')}</textarea>
+        </div>
+        <input type="hidden" name="goToSourcing" id="b2GoToSourcing" value="0">
+      </form>
+    `;
+    const foot = `
+      <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+      <button type="submit" form="b2EvalForm" class="btn" onclick="document.getElementById('b2GoToSourcing').value='0'">Lưu chấm điểm B2</button>
+      <button type="submit" form="b2EvalForm" class="btn btn-primary" onclick="document.getElementById('b2GoToSourcing').value='1'">${ico('phone', 14)} Lưu &amp; Chuyển sang B3 (Xin mẫu Shop)</button>
+    `;
+    openModal('B2 · Đánh giá & Chấm điểm sản phẩm (11 tiêu chí + 5 trụ cột)', body, foot, true);
+    setTimeout(recalcB2Preview, 20);
+  };
+
+  window.syncB2CommissionChecks = function() {
+    const f = document.getElementById('b2EvalForm');
+    if (!f) return;
+    const baseC = Number(f.baseCommPct.value);
+    const adsC = Number(f.adsCommPct.value);
+    const cbBase = document.getElementById('b2_ck_baseComm');
+    const cbAds = document.getElementById('b2_ck_adsComm');
+    if (cbBase && f.baseCommPct.value !== '') cbBase.checked = baseC > 10;
+    if (cbAds && f.adsCommPct.value !== '') cbAds.checked = adsC > 3;
+    recalcB2Preview();
+  };
+
+  function calcB2FromForm(f) {
+    let passedCount = 0;
+    const checklist = {};
+    B2_CHECKLIST_ITEMS.forEach(c => {
+      const ok = Boolean(f['ck_' + c.key] && f['ck_' + c.key].checked);
+      checklist[c.key] = ok;
+      if (ok) passedCount++;
+    });
+    let pillarSum = 0;
+    const pillars = {};
+    B2_PILLARS.forEach(p => {
+      const v = Number(f['pil_' + p.key] && f['pil_' + p.key].value) || 3;
+      pillars[p.key] = v;
+      pillarSum += v;
+    });
+    // 55% weight from 11 checklist items + 45% weight from 5 pillars (total 100)
+    const totalScore = Math.round((passedCount / 11) * 55 + (pillarSum / 25) * 45);
+    const minPillar = Math.min(...Object.values(pillars));
+    const hardPass = checklist.baseComm && checklist.adsComm;
+    let grade = 'C';
+    if (totalScore >= 80 && checklist.baseComm && minPillar >= 3) grade = 'A';
+    else if (totalScore >= 60) grade = 'B';
+    return { checklist, pillars, passedCount, pillarSum, totalScore, grade, hardPass };
+  }
+
+  window.recalcB2Preview = function() {
+    const f = document.getElementById('b2EvalForm');
+    const box = document.getElementById('b2ScorePreview');
+    if (!f || !box) return;
+    const r = calcB2FromForm(f);
+    const gTxt = r.grade === 'A' ? 'Hạng A — Ưu tiên liên hệ Shop xin mẫu (B3)' : r.grade === 'B' ? 'Hạng B — Cân nhắc / Theo dõi thêm' : 'Hạng C — Chưa đạt chuẩn';
+    const warn = !r.hardPass ? '<div style="color:var(--warning);font-size:12px;margin-top:4px">Lưu ý: Nên xác minh đủ 2 ngưỡng cứng Hoa hồng cơ bản &gt; 10% và Hoa hồng quảng cáo &gt; 3%.</div>' : '';
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div><b>Kết quả B2: ${gTxt}</b></div>
+        <div class="num"><b>${r.totalScore}/100 điểm</b> (Checklist: ${r.passedCount}/11 · 5 trụ cột: ${r.pillarSum}/25)</div>
+      </div>
+      ${warn}
+    `;
+  };
+
+  window.saveProductEvalForm = function(e, key, trendId) {
+    e.preventDefault();
+    const f = e.target;
+    const r = calcB2FromForm(f);
+    if (!db.productEvaluations) db.productEvaluations = {};
+    db.productEvaluations[key] = {
+      checklist: r.checklist,
+      pillars: r.pillars,
+      passedCount: r.passedCount,
+      pillarSum: r.pillarSum,
+      totalScore: r.totalScore,
+      grade: r.grade,
+      baseCommPct: f.baseCommPct.value !== '' ? Number(f.baseCommPct.value) : '',
+      adsCommPct: f.adsCommPct.value !== '' ? Number(f.adsCommPct.value) : '',
+      note: f.note.value.trim(),
+      evaluatedAt: new Date().toISOString()
+    };
+    saveDB();
+    const goSourcing = f.goToSourcing && f.goToSourcing.value === '1';
+    closeModal();
+    renderApp();
+    showToast(`Đã lưu chấm điểm B2: Hạng ${r.grade} (${r.totalScore}/100 điểm).`, 'success');
+    if (goSourcing && trendId) {
+      createSampleRequestFromTrend(trendId);
+    }
+  };
+
+  /* --- B3: Xin mẫu Nhà bán hàng (Sourcing Pipeline) --- */
+  const SOURCING_STATUSES = [
+    { id: 'not_contacted', label: 'Chưa liên hệ Shop', badge: 'badge-neutral' },
+    { id: 'contacted', label: 'Đã nhắn xin mẫu', badge: 'badge-info' },
+    { id: 'negotiating', label: 'Đang thương lượng', badge: 'badge-warning' },
+    { id: 'approved', label: 'Shop đồng ý gửi', badge: 'badge-primary' },
+    { id: 'shipped', label: 'Đã có VĐ / Đã phân bổ KOC', badge: 'badge-success' },
+    { id: 'rejected', label: 'Shop từ chối', badge: 'badge-danger' }
+  ];
+
+  function sourcingStatusBadge(st) {
+    const o = SOURCING_STATUSES.find(x => x.id === st) || SOURCING_STATUSES[0];
+    return `<span class="badge ${o.badge}">${o.label}</span>`;
+  }
+
+  window.createSampleRequestFromTrend = function(trendId) {
+    const it = getMergedTrendItems().find(x => x.id === trendId);
+    if (!it) return;
+    if (!Array.isArray(db.sampleRequests)) db.sampleRequests = [];
+    const pid = extractTikTokProductId(it.sku) || extractTikTokProductId(it.productUrl) || it.sku || '';
+    const exists = db.sampleRequests.find(r => (pid && r.tiktokProductId === pid) || r.productName === it.name);
+    if (exists) {
+      setView('sourcing');
+      showToast('Sản phẩm này đã có trong danh sách B3: Xin mẫu Shop.', 'warning');
+      return;
+    }
+    const ev = getProductEval(it.sku || it.id);
+    const req = {
+      id: uid('sr'),
+      productName: it.name,
+      sku: it.sku || '',
+      tiktokProductId: pid,
+      productUrl: it.productUrl || '',
+      imageUrl: it.imageUrl || '',
+      category: it.category || 'Đa ngành',
+      shopName: it.shopName || '',
+      shopContact: '',
+      contactChannel: 'Zalo',
+      staffId: ui.globalStaffId || (db.staff[0] ? db.staff[0].id : ''),
+      qtyRequested: 3,
+      qtyApproved: 0,
+      status: 'not_contacted',
+      trackingCode: '',
+      carrier: 'SPX',
+      evalGrade: ev ? ev.grade : '',
+      baseCommPct: ev && ev.baseCommPct !== '' ? ev.baseCommPct : (it.commissionPct || 0),
+      adsCommPct: ev && ev.adsCommPct !== '' ? ev.adsCommPct : (it.shopAdsPct !== null && it.shopAdsPct !== undefined ? it.shopAdsPct : ''),
+      lastContactAt: '',
+      note: it.videoHook ? 'Gợi ý Hook: ' + it.videoHook : '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    db.sampleRequests.unshift(req);
+    saveDB();
+    setView('sourcing');
+    showToast(`Đã chuyển "${it.name}" sang B3: Xin mẫu Nhà bán hàng!`, 'success');
+  };
+
+  function renderSourcingView() {
+    const q = ui.globalSearch.toLowerCase();
+    const all = (db.sampleRequests || []).filter(r => !ui.globalStaffId || r.staffId === ui.globalStaffId);
+    const list = all.filter(r => {
+      if (ui.sourcingFilter && r.status !== ui.sourcingFilter) return false;
+      if (q) {
+        const st = getStaffById(r.staffId);
+        const hay = `${r.productName} ${r.shopName} ${r.tiktokProductId} ${r.trackingCode} ${r.note} ${st?.name || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const cntNot = all.filter(r => r.status === 'not_contacted').length;
+    const cntWait = all.filter(r => r.status === 'contacted' || r.status === 'negotiating').length;
+    const cntOk = all.filter(r => r.status === 'approved').length;
+    const cntDone = all.filter(r => r.status === 'shipped').length;
+
+    return `
+      <div class="toolbar">
+        <div class="filter-group">
+          <select class="filter-select" onchange="setSourcingFilter(this.value)">
+            <option value="">Mọi trạng thái xin mẫu (${all.length})</option>
+            ${SOURCING_STATUSES.map(st => `<option value="${st.id}" ${ui.sourcingFilter === st.id ? 'selected' : ''}>${st.label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="filter-group">
+          <button class="btn btn-sm" onclick="setView('trends')">${ico('flame', 14)} Chọn thêm từ B1–B2</button>
+          <button class="btn btn-sm btn-primary" onclick="openSourcingModal()">${ico('plus', 14)} Thêm yêu cầu xin mẫu</button>
+        </div>
+      </div>
+
+      <div class="summary-strip">
+        <div class="summary-item"><span class="lbl">Tổng yêu cầu B3:</span><span class="val num">${all.length}</span></div>
+        <div class="summary-item"><span class="lbl">Chưa liên hệ:</span><span class="val num">${cntNot}</span></div>
+        <div class="summary-item"><span class="lbl">Đang chờ Shop duyệt:</span><span class="val num" style="color:var(--warning)">${cntWait}</span></div>
+        <div class="summary-item"><span class="lbl">Shop đồng ý gửi:</span><span class="val num" style="color:var(--primary)">${cntOk}</span></div>
+        <div class="summary-item"><span class="lbl">Đã phân bổ KOC (B4):</span><span class="val num" style="color:var(--success)">${cntDone}</span></div>
+      </div>
+
+      ${list.length === 0 ? `
+        <div class="card"><div class="empty-state">
+          <div class="empty-ico">${ico('phone', 26)}</div>
+          <h3>Chưa có yêu cầu liên hệ nhà bán hàng xin mẫu (B3)</h3>
+          <p>Bạn có thể bấm <b>"Xin mẫu B3"</b> ngay từ các sản phẩm đạt chuẩn ở tab <b>B1–B2: Tìm &amp; Chấm SP</b>, hoặc thêm mới sản phẩm xin ngoài tại đây.</p>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="openSourcingModal()">${ico('plus', 15)} Thêm yêu cầu xin mẫu</button>
+            <button class="btn" onclick="setView('trends')">Mở B1–B2: Tìm &amp; Chấm SP</button>
+          </div>
+        </div></div>
+      ` : `
+        <div class="grid-cards">
+          ${list.map(r => {
+            const st = getStaffById(r.staffId);
+            const pLink = safeUrl(r.productUrl);
+            return `
+              <div class="koc-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  ${sourcingStatusBadge(r.status)}
+                  <div style="display:flex;gap:5px;align-items:center">
+                    ${r.evalGrade ? `<span class="badge ${r.evalGrade === 'A' ? 'badge-success' : 'badge-warning'}">B2: Hạng ${r.evalGrade}</span>` : ''}
+                    <span class="tag num">HH ${r.baseCommPct || 0}%${r.adsCommPct !== '' && r.adsCommPct !== null && r.adsCommPct !== undefined ? ' · Ads ' + r.adsCommPct + '%' : ''}</span>
+                  </div>
+                </div>
+
+                <div class="prod-inline-cell">
+                  ${renderProductThumb(r.imageUrl, r.productName, 'prod-thumb-md', r.productUrl)}
+                  <div style="min-width:0;flex:1">
+                    <div class="cell-primary" style="line-height:1.35">
+                      ${pLink ? `<a href="${esc(pLink)}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(r.productName)} ${ico('external', 11)}</a>` : esc(r.productName)}
+                    </div>
+                    <div class="cell-sub">Shop: <b>${esc(r.shopName || 'Chưa ghi')}</b>${r.tiktokProductId ? ' · ID: ' + esc(r.tiktokProductId) : ''}</div>
+                  </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12.5px">
+                  <div><span style="color:var(--text-3)">Liên hệ Shop:</span> <b>${esc(r.shopContact || r.contactChannel || '—')}</b></div>
+                  <div><span style="color:var(--text-3)">SL xin / duyệt:</span> <b class="num">${r.qtyRequested || 1} / ${r.qtyApproved || 0}</b></div>
+                  <div><span style="color:var(--text-3)">Phụ trách:</span> <b>${esc(st ? st.name : '—')}</b></div>
+                  <div><span style="color:var(--text-3)">Mã VĐ:</span> <b>${esc(r.trackingCode || 'Chưa có')}</b></div>
+                </div>
+
+                ${r.note ? `<div style="font-size:12.5px;color:var(--text-2)">${esc(r.note)}</div>` : ''}
+
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid var(--border)">
+                  <button class="btn btn-xs" onclick="copyShopRequestMsg('${esc(r.id)}')" title="Copy mẫu tin nhắn xin mẫu gửi Shop">${ico('copy', 12)} Copy tin xin mẫu</button>
+                  ${r.status === 'not_contacted' ? `<button class="btn btn-xs btn-warning" onclick="updateSourcingStatus('${esc(r.id)}','contacted')">Đã nhắn Shop</button>` : ''}
+                  ${r.status === 'contacted' || r.status === 'negotiating' ? `<button class="btn btn-xs btn-success" onclick="updateSourcingStatus('${esc(r.id)}','approved')">Shop đồng ý</button>` : ''}
+                  <button class="btn btn-xs btn-primary" onclick="assignSourcingToKocB4('${esc(r.id)}')">${ico('plus', 12)} Phân bổ KOC (B4)</button>
+                  <button class="btn btn-xs btn-ghost" style="margin-left:auto" onclick="openSourcingModal('${esc(r.id)}')">${ico('edit', 13)}</button>
+                  <button class="btn btn-xs btn-ghost" style="color:var(--danger)" onclick="deleteSourcingRequest('${esc(r.id)}')">${ico('trash', 13)}</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      `}
+    `;
+  }
+
+  window.setSourcingFilter = function(val) {
+    ui.sourcingFilter = val;
+    renderApp();
+  };
+
+  window.copyShopRequestMsg = function(reqId) {
+    const r = (db.sampleRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    const st = getStaffById(r.staffId);
+    const msg = `Chào shop ${r.shopName || ''} ạ! Em là ${st ? st.name : 'nhân sự'} bên team đối tác Affiliate PHS GROUP. Bên em đang có dàn KOC phù hợp ngách "${r.category || ''}" muốn triển khai video review sản phẩm "${r.productName}"${r.tiktokProductId ? ' (ID SP: ' + r.tiktokProductId + ')' : ''}. Shop cho bên em xin ${r.qtyRequested || 3} mẫu sản phẩm gửi cho KOC quay lên video gắn giỏ hàng Affiliate được không ạ? Em cảm ơn shop!`;
+    copyTextQuick(msg, 'Đã copy mẫu tin nhắn xin mẫu gửi Nhà bán hàng!');
+  };
+
+  window.updateSourcingStatus = function(reqId, newStatus) {
+    const r = (db.sampleRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    r.status = newStatus;
+    r.lastContactAt = new Date().toISOString();
+    r.updatedAt = r.lastContactAt;
+    if (newStatus === 'approved' && !r.qtyApproved) r.qtyApproved = r.qtyRequested || 1;
+    saveDB();
+    renderApp();
+    showToast('Đã cập nhật trạng thái xin mẫu B3.', 'success');
+  };
+
+  window.assignSourcingToKocB4 = function(reqId) {
+    const r = (db.sampleRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    // Ensure product exists in db.products
+    let prod = db.products.find(p => (r.tiktokProductId && p.sku === r.tiktokProductId) || p.name.trim().toLowerCase() === r.productName.trim().toLowerCase());
+    if (!prod) {
+      prod = {
+        id: uid('pr'),
+        sku: r.tiktokProductId || r.sku || ('SM-' + Date.now().toString(36).toUpperCase().slice(-5)),
+        name: r.productName,
+        category: r.category || 'Đa ngành',
+        price: 0,
+        stock: r.qtyApproved || r.qtyRequested || 1,
+        unit: 'mẫu',
+        productUrl: r.productUrl || '',
+        imageUrl: r.imageUrl || '',
+        active: true,
+        note: `[Xin mẫu Shop: ${r.shopName || 'Ngoài'}] HH ${r.baseCommPct || 0}%${r.adsCommPct ? ' · Ads ' + r.adsCommPct + '%' : ''}`,
+        createdAt: new Date().toISOString()
+      };
+      db.products.unshift(prod);
+    }
+    r.status = 'shipped';
+    r.updatedAt = new Date().toISOString();
+    saveDB();
+    renderApp();
+    if (!db.kocs.length) {
+      showToast('Đã thêm sản phẩm vào Danh mục! Hãy tạo ít nhất 1 KOC rồi phân bổ ở B4.', 'warning');
+      setView('kocs');
+      return;
+    }
+    openSampleModal(null, null, prod.id);
+    if (r.trackingCode) {
+      setTimeout(() => {
+        const f = document.getElementById('sampleForm');
+        if (f && f.trackingCode) { f.trackingCode.value = r.trackingCode; onTrackingCodeInput(r.trackingCode); }
+      }, 30);
+    }
+  };
+
+  window.openSourcingModal = function(reqId) {
+    const r = reqId ? (db.sampleRequests || []).find(x => x.id === reqId) : null;
+    const body = `
+      <form id="sourcingForm" class="form-grid" onsubmit="saveSourcingForm(event, '${esc(reqId || '')}')">
+        <div class="form-group full">
+          <label class="form-label">Tên sản phẩm cần xin mẫu <span class="req">*</span></label>
+          <input class="form-control" name="productName" required value="${esc(r ? r.productName : '')}" placeholder="Nhập tên sản phẩm...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">ID sản phẩm TikTok (Product ID)</label>
+          <input class="form-control num" name="tiktokProductId" value="${esc(r ? r.tiktokProductId : '')}" placeholder="VD: 1729716416812582998">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ngành hàng</label>
+          <input class="form-control" name="category" value="${esc(r ? r.category : 'Gia dụng thông minh & Đời sống')}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tên Shop / Nhà bán hàng <span class="req">*</span></label>
+          <input class="form-control" name="shopName" required value="${esc(r ? r.shopName : '')}" placeholder="VD: TOPGIAHN">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Liên hệ Shop (Zalo / SĐT / Kênh chat)</label>
+          <input class="form-control" name="shopContact" value="${esc(r ? r.shopContact : '')}" placeholder="SĐT / Zalo / Link Shop">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Trạng thái xin mẫu (B3)</label>
+          <select class="form-control" name="status">
+            ${SOURCING_STATUSES.map(st => `<option value="${st.id}" ${(r ? r.status : 'not_contacted') === st.id ? 'selected' : ''}>${st.label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nhân sự phụ trách xin mẫu</label>
+          <select class="form-control" name="staffId">
+            <option value="">— Chọn nhân sự —</option>
+            ${db.staff.map(st => `<option value="${esc(st.id)}" ${(r ? r.staffId : ui.globalStaffId) === st.id ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">SL mẫu xin / SL Shop duyệt</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input type="number" min="1" class="form-control" name="qtyRequested" value="${r ? r.qtyRequested : 3}">
+            <input type="number" min="0" class="form-control" name="qtyApproved" value="${r ? r.qtyApproved : 0}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">HH cơ bản (%) / HH QC Ads (%)</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input type="number" step="0.1" class="form-control" name="baseCommPct" value="${esc(r ? (r.baseCommPct || '') : '')}" placeholder="VD: 15">
+            <input type="number" step="0.1" class="form-control" name="adsCommPct" value="${esc(r ? (r.adsCommPct !== undefined ? r.adsCommPct : '') : '')}" placeholder="VD: 5">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mã vận đơn (nếu Shop đã gửi)</label>
+          <input class="form-control" name="trackingCode" value="${esc(r ? r.trackingCode : '')}" placeholder="SPX / GHN / GHTK...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Link sản phẩm TikTok Shop</label>
+          <input class="form-control" name="productUrl" value="${esc(r ? r.productUrl : '')}" placeholder="https://shop.tiktok.com/view/product/...">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Ghi chú trao đổi với nhà bán hàng</label>
+          <textarea class="form-control" name="note" rows="2" placeholder="Điều kiện của shop, thời gian giao mẫu, ưu đãi thêm...">${esc(r ? r.note : '')}</textarea>
+        </div>
+      </form>
+    `;
+    const foot = `
+      <button type="button" class="btn" onclick="closeModal()">Hủy</button>
+      <button type="submit" form="sourcingForm" class="btn btn-primary">${r ? 'Lưu cập nhật' : 'Lưu yêu cầu xin mẫu'}</button>
+    `;
+    openModal(r ? `Cập nhật xin mẫu B3 — ${r.shopName}` : 'Thêm yêu cầu liên hệ Shop xin mẫu (B3)', body, foot, true);
+  };
+
+  window.saveSourcingForm = function(e, reqId) {
+    e.preventDefault();
+    const f = e.target;
+    if (!Array.isArray(db.sampleRequests)) db.sampleRequests = [];
+    const now = new Date().toISOString();
+    const payload = {
+      productName: f.productName.value.trim(),
+      tiktokProductId: extractTikTokProductId(f.tiktokProductId.value) || f.tiktokProductId.value.trim(),
+      category: f.category.value.trim(),
+      shopName: f.shopName.value.trim(),
+      shopContact: f.shopContact.value.trim(),
+      status: f.status.value,
+      staffId: f.staffId.value,
+      qtyRequested: Math.max(1, Number(f.qtyRequested.value) || 1),
+      qtyApproved: Math.max(0, Number(f.qtyApproved.value) || 0),
+      baseCommPct: f.baseCommPct.value !== '' ? Number(f.baseCommPct.value) : 0,
+      adsCommPct: f.adsCommPct.value !== '' ? Number(f.adsCommPct.value) : '',
+      trackingCode: f.trackingCode.value.trim(),
+      productUrl: f.productUrl.value.trim(),
+      note: f.note.value.trim(),
+      updatedAt: now
+    };
+    if (reqId) {
+      const r = db.sampleRequests.find(x => x.id === reqId);
+      if (r) Object.assign(r, payload);
+      showToast('Đã cập nhật yêu cầu xin mẫu B3.', 'success');
+    } else {
+      db.sampleRequests.unshift(Object.assign({ id: uid('sr'), sku: payload.tiktokProductId, imageUrl: '', contactChannel: 'Zalo', carrier: detectCarrierFromCode(payload.trackingCode), evalGrade: '', lastContactAt: '', createdAt: now }, payload));
+      showToast('Đã thêm yêu cầu xin mẫu Shop (B3).', 'success');
+    }
+    saveDB();
+    closeModal();
+    renderApp();
+  };
+
+  window.deleteSourcingRequest = function(reqId) {
+    if (!confirm('Xóa yêu cầu xin mẫu này?')) return;
+    db.sampleRequests = (db.sampleRequests || []).filter(x => x.id !== reqId);
+    saveDB();
+    renderApp();
+    showToast('Đã xóa yêu cầu xin mẫu.', 'warning');
+  };
+
+  /* --- B6: Đánh giá hiệu quả đơn hàng (GMV / Orders / Commission) --- */
+  window.openOrderPerfModal = function(sampleId) {
+    const s = getSampleById(sampleId);
+    if (!s) return;
+    const koc = getKocById(s.kocId);
+    const pr = getProductById(s.productId);
+    const body = `
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:11px 14px;margin-bottom:14px;font-size:13px">
+        <div><b>${esc(pr ? pr.name : '—')}</b> · <span class="tag">${esc(s.code)}</span></div>
+        <div style="color:var(--text-3);margin-top:2px">KOC: <b>${esc(koc ? koc.name : '—')}</b> (${esc(koc ? koc.handle : '')}) · ID SP: ${esc(getEffectiveProductId(s) || '—')}</div>
+      </div>
+      <form id="orderPerfForm" class="form-grid" onsubmit="saveOrderPerfForm(event, '${esc(s.id)}')">
+        <div class="form-group">
+          <label class="form-label">Doanh thu GMV tạo ra (VNĐ)</label>
+          <input type="number" min="0" class="form-control num" name="partnerGmv" value="${Number(s.partnerGmv) || 0}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tổng số đơn hàng bán ra</label>
+          <input type="number" min="0" class="form-control num" name="partnerOrders" value="${Number(s.partnerOrders) || 0}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hoa hồng ghi nhận (VNĐ)</label>
+          <input type="number" min="0" class="form-control num" name="commissionEarned" value="${Number(s.commissionEarned) || 0}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Đánh giá tiếp tục khai thác</label>
+          <select class="form-control" name="perfVerdict">
+            <option value="scale" ${s.perfVerdict === 'scale' ? 'selected' : ''}>Đẩy mạnh thêm KOC (Hiệu quả cao)</option>
+            <option value="maintain" ${!s.perfVerdict || s.perfVerdict === 'maintain' ? 'selected' : ''}>Duy trì theo dõi</option>
+            <option value="stop" ${s.perfVerdict === 'stop' ? 'selected' : ''}>Tạm dừng / Chuyển đổi thấp</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Nhận xét hiệu quả B6</label>
+          <textarea class="form-control" name="perfNote" rows="2" placeholder="Góc quay nào ra nhiều đơn nhất, tỷ lệ chốt đơn, đề xuất đợt sau...">${esc(s.perfNote || '')}</textarea>
+        </div>
+      </form>
+    `;
+    const foot = `
+      <button type="button" class="btn" onclick="closeModal()">Hủy</button>
+      <button type="submit" form="orderPerfForm" class="btn btn-primary">Lưu kết quả B6</button>
+    `;
+    openModal(`B6 · Đánh giá hiệu quả đơn hàng — ${s.code}`, body, foot);
+  };
+
+  window.saveOrderPerfForm = function(e, sampleId) {
+    e.preventDefault();
+    const s = getSampleById(sampleId);
+    if (!s) return;
+    const f = e.target;
+    s.partnerGmv = Math.max(0, Number(f.partnerGmv.value) || 0);
+    s.partnerOrders = Math.max(0, Number(f.partnerOrders.value) || 0);
+    s.commissionEarned = Math.max(0, Number(f.commissionEarned.value) || 0);
+    s.perfVerdict = f.perfVerdict.value;
+    s.perfNote = f.perfNote.value.trim();
+    s.updatedAt = new Date().toISOString();
+    saveDB();
+    closeModal();
+    renderApp();
+    showToast(`Đã cập nhật hiệu quả đơn hàng B6 cho ${s.code}!`, 'success');
   };
 
   /* =========================================================================
