@@ -1,0 +1,25 @@
+{
+  "name": "KOC Affiliate Hub — Quản lý Mẫu & Tiến độ KOC",
+  "short_name": "KOC Hub",
+  "description": "Quản lý mẫu sản phẩm, tiến độ video KOC Affiliate, nhắc nhở đôn đốc và cập nhật xu hướng TikTok",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

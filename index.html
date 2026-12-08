@@ -2,7 +2,15 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="KOC Hub">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
 <title>KOC Affiliate Hub — Quản lý Mẫu &amp; Tiến độ KOC</title>
 <style>
 :root {
@@ -1427,6 +1435,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     <nav class="sidebar-nav" id="sidebarNav"></nav>
 
     <div class="sidebar-footer">
+      <button class="btn btn-sm btn-block" id="sidebarSyncBtn" onclick="openCloudSyncModal()" style="justify-content:flex-start">
+        <span id="ico-cloud-sb"></span> <span id="sidebarSyncLabel">Đồng bộ Điện thoại</span>
+      </button>
       <div class="sidebar-footer-row">
         <button class="btn btn-sm" style="flex:1" onclick="openSettingsModal()">
           <span id="ico-settings"></span> Cài đặt &amp; Dữ liệu
@@ -1460,6 +1471,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           <option value="">Tất cả nhân sự</option>
         </select>
       </div>
+      <button class="btn btn-sm" id="topbarSyncBtn" onclick="onTopbarSyncClick()" title="Đồng bộ 2 chiều Laptop & Điện thoại">
+        <span id="ico-cloud-top"></span><span class="btn-hide-mobile" id="topbarSyncText">Đồng bộ</span>
+      </button>
       <button class="btn btn-primary btn-sm btn-hide-mobile" onclick="openSampleModal()">
         <span id="ico-plus-top"></span> Giao mẫu
       </button>
@@ -1541,7 +1555,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
     refresh: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
     sparkles: '<path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"/>',
-    sheet: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>'
+    sheet: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>',
+    cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+    smartphone: '<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'
   };
 
   function ico(name, size) {
@@ -1943,7 +1959,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         careLogs: Array.isArray(parsed.careLogs) ? parsed.careLogs : [],
         trendDecisions: (parsed.trendDecisions && typeof parsed.trendDecisions === 'object') ? parsed.trendDecisions : {},
         customTrends: Array.isArray(parsed.customTrends) ? parsed.customTrends : [],
-        cachedTrendFeed: parsed.cachedTrendFeed || null
+        cachedTrendFeed: parsed.cachedTrendFeed || null,
+        meta: (parsed.meta && typeof parsed.meta === 'object') ? parsed.meta : { updatedAt: '' }
       };
     } catch (e) {
       const demo = createDemoData();
@@ -1965,8 +1982,15 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     }
   }
 
-  function saveDB() {
+  function saveDB(skipCloudPush) {
+    if (!skipCloudPush) {
+      if (!db.meta || typeof db.meta !== 'object') db.meta = {};
+      db.meta.updatedAt = new Date().toISOString();
+    }
     saveRaw(db);
+    if (!skipCloudPush && typeof scheduleCloudPush === 'function') {
+      scheduleCloudPush();
+    }
   }
 
   /* =========================================================================
@@ -2289,6 +2313,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     document.getElementById('ico-search').innerHTML = ico('search', 15);
     const icoSm = document.getElementById('ico-search-m');
     if (icoSm) icoSm.innerHTML = ico('search', 15);
+    if (typeof renderSyncIndicator === 'function') renderSyncIndicator();
 
     const allAlerts = getAlertsList();
     const urgentCount = allAlerts.filter(a => a.group === 'overdue' || a.group === 'due_soon').length;
@@ -4828,7 +4853,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         if (data && Array.isArray(data.items)) {
           remoteTrendFeed = data;
           db.cachedTrendFeed = data;
-          saveDB();
+          saveDB(true);
           if (manual) showToast(`Đã tải bản cập nhật mới nhất (${data.items.length} sản phẩm xu hướng).`, 'success');
         }
       })
@@ -5411,6 +5436,407 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
   }
 
   /* =========================================================================
+     14C. 2-WAY CLOUD SYNC (GOOGLE SHEETS APPS SCRIPT) & PHONE PAIRING
+     ========================================================================= */
+  const SYNC_CFG_KEY = 'koc_affiliate_sync_cfg_v1';
+  const DEFAULT_SYNC_KEY = '';
+  const DEFAULT_SYNC_URL = '';
+
+  const syncState = {
+    status: 'idle', // idle | syncing | synced | error
+    lastSyncedAt: '',
+    lastError: '',
+    pushTimer: null,
+    dirty: false
+  };
+
+  function loadSyncCfg() {
+    try {
+      const raw = localStorage.getItem(SYNC_CFG_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        url: (parsed.url || DEFAULT_SYNC_URL || '').trim(),
+        key: (parsed.key || DEFAULT_SYNC_KEY || '').trim(),
+        device: parsed.device || (/iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) ? 'Điện thoại' : 'Laptop')
+      };
+    } catch (_) {
+      return { url: DEFAULT_SYNC_URL, key: DEFAULT_SYNC_KEY, device: 'Web' };
+    }
+  }
+
+  function saveSyncCfg(cfg) {
+    try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(cfg)); } catch (_) {}
+    renderSyncIndicator();
+  }
+
+  function isCloudSyncReady() {
+    const c = loadSyncCfg();
+    return Boolean(safeUrl(c.url) && c.key);
+  }
+
+  function renderSyncIndicator() {
+    const sbIco = document.getElementById('ico-cloud-sb');
+    const sbLbl = document.getElementById('sidebarSyncLabel');
+    const topIco = document.getElementById('ico-cloud-top');
+    const topBtn = document.getElementById('topbarSyncBtn');
+    const topTxt = document.getElementById('topbarSyncText');
+    const ready = isCloudSyncReady();
+    if (sbIco) sbIco.innerHTML = ico(ready ? 'cloud' : 'smartphone', 15);
+    if (topIco) topIco.innerHTML = ico(syncState.status === 'syncing' ? 'refresh' : 'cloud', 15);
+
+    if (!ready) {
+      if (sbLbl) sbLbl.textContent = 'Đồng bộ Điện thoại';
+      if (topTxt) topTxt.textContent = 'Đồng bộ';
+      if (topBtn) { topBtn.className = 'btn btn-sm'; topBtn.style.color = ''; }
+      return;
+    }
+
+    if (syncState.status === 'syncing') {
+      if (sbLbl) sbLbl.textContent = 'Đang đồng bộ...';
+      if (topTxt) topTxt.textContent = 'Đang đồng bộ...';
+      if (topBtn) { topBtn.className = 'btn btn-sm'; topBtn.style.color = 'var(--primary)'; }
+    } else if (syncState.status === 'error') {
+      if (sbLbl) sbLbl.textContent = 'Lỗi đồng bộ (nhấn thử lại)';
+      if (topTxt) topTxt.textContent = 'Lỗi đồng bộ';
+      if (topBtn) { topBtn.className = 'btn btn-sm btn-danger'; topBtn.style.color = ''; }
+    } else {
+      const tStr = syncState.lastSyncedAt ? syncState.lastSyncedAt.slice(11, 16) : '';
+      if (sbLbl) sbLbl.textContent = tStr ? `Đã đồng bộ · ${tStr}` : 'Đồng bộ 2 chiều: Bật';
+      if (topTxt) topTxt.textContent = tStr ? `Đồng bộ ${tStr}` : 'Đã kết nối';
+      if (topBtn) { topBtn.className = 'btn btn-sm btn-success'; topBtn.style.color = ''; }
+    }
+  }
+
+  function buildSyncPayload() {
+    const copy = Object.assign({}, db);
+    delete copy.cachedTrendFeed; // static feed comes from trends-data.json, keep cloud sync compact & fast
+    return copy;
+  }
+
+  function scheduleCloudPush() {
+    if (!isCloudSyncReady()) return;
+    syncState.dirty = true;
+    if (syncState.pushTimer) clearTimeout(syncState.pushTimer);
+    syncState.pushTimer = setTimeout(() => {
+      cloudSyncPush(false, false);
+    }, 1200);
+  }
+
+  window.cloudSyncPush = function(manual, force) {
+    const cfg = loadSyncCfg();
+    if (!safeUrl(cfg.url) || !cfg.key) {
+      if (manual) openCloudSyncModal();
+      return Promise.resolve(false);
+    }
+    syncState.status = 'syncing';
+    renderSyncIndicator();
+    const updatedAt = (db.meta && db.meta.updatedAt) || new Date().toISOString();
+    return fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        key: cfg.key,
+        updatedAt,
+        device: cfg.device,
+        force: Boolean(force),
+        data: buildSyncPayload()
+      })
+    })
+      .then(r => r.json())
+      .then(res => {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'SYNC_FAILED');
+        if (res.conflict && res.data) {
+          applyCloudData(res.data, res.updatedAt);
+          syncState.status = 'synced';
+          syncState.lastSyncedAt = new Date().toISOString();
+          syncState.dirty = false;
+          renderSyncIndicator();
+          if (manual) showToast('Đã phát hiện bản mới hơn trên thiết bị khác và tự động cập nhật về máy này.', 'success');
+          return true;
+        }
+        syncState.status = 'synced';
+        syncState.lastSyncedAt = new Date().toISOString();
+        syncState.dirty = false;
+        syncState.lastError = '';
+        renderSyncIndicator();
+        if (manual) showToast('Đã đẩy dữ liệu lên Google Sheet thành công!', 'success');
+        return true;
+      })
+      .catch(err => {
+        syncState.status = 'error';
+        syncState.lastError = String(err.message || err);
+        renderSyncIndicator();
+        if (manual) showToast('Không thể đồng bộ lên đám mây: ' + syncState.lastError, 'danger');
+        return false;
+      });
+  };
+
+  function applyCloudData(remoteData, remoteUpdatedAt) {
+    if (!remoteData || typeof remoteData !== 'object') return;
+    const prevCachedFeed = db.cachedTrendFeed;
+    const curTheme = db.settings && db.settings.theme;
+    db = Object.assign(createEmptyData(), remoteData);
+    db.cachedTrendFeed = prevCachedFeed || remoteTrendFeed || null;
+    if (!db.settings) db.settings = {};
+    if (curTheme) db.settings.theme = curTheme;
+    db.meta = { updatedAt: remoteUpdatedAt || (remoteData.meta && remoteData.meta.updatedAt) || new Date().toISOString() };
+    saveRaw(db);
+    applyTheme();
+    renderApp();
+  }
+
+  window.cloudSyncPull = function(manual) {
+    const cfg = loadSyncCfg();
+    if (!safeUrl(cfg.url) || !cfg.key) {
+      if (manual) openCloudSyncModal();
+      return Promise.resolve(false);
+    }
+    syncState.status = 'syncing';
+    renderSyncIndicator();
+    const sep = cfg.url.includes('?') ? '&' : '?';
+    const url = `${cfg.url}${sep}key=${encodeURIComponent(cfg.key)}&t=${Date.now()}`;
+    return fetch(url, { cache: 'no-store' })
+      .then(r => r.json())
+      .then(res => {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'SYNC_FAILED');
+        const localAt = (db.meta && db.meta.updatedAt) || '';
+        const remoteAt = res.updatedAt || '';
+        if (res.empty || !res.data) {
+          // Cloud is empty -> push our current local DB up
+          return cloudSyncPush(manual, true);
+        }
+        if (remoteAt && (!localAt || remoteAt > localAt)) {
+          applyCloudData(res.data, remoteAt);
+          syncState.status = 'synced';
+          syncState.lastSyncedAt = new Date().toISOString();
+          syncState.dirty = false;
+          renderSyncIndicator();
+          if (manual) showToast('Đã cập nhật dữ liệu mới nhất từ thiết bị khác!', 'success');
+          return true;
+        }
+        if (localAt && localAt > remoteAt && syncState.dirty) {
+          return cloudSyncPush(manual, false);
+        }
+        syncState.status = 'synced';
+        syncState.lastSyncedAt = new Date().toISOString();
+        syncState.lastError = '';
+        renderSyncIndicator();
+        if (manual) showToast('Dữ liệu trên máy này đã đồng bộ mới nhất!', 'success');
+        return true;
+      })
+      .catch(err => {
+        syncState.status = 'error';
+        syncState.lastError = String(err.message || err);
+        renderSyncIndicator();
+        if (manual) showToast('Lỗi kéo dữ liệu đồng bộ: ' + syncState.lastError, 'danger');
+        return false;
+      });
+  };
+
+  window.onTopbarSyncClick = function() {
+    if (!isCloudSyncReady()) {
+      openCloudSyncModal();
+    } else {
+      cloudSyncPull(true);
+      fetchTrendsFeed(false);
+    }
+  };
+
+  function handleMagicSyncHash() {
+    try {
+      const hash = window.location.hash || '';
+      const m = hash.match(/#sync=([A-Za-z0-9+/=_-]+)/);
+      if (!m) return false;
+      const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      const decoded = atob(b64);
+      const parts = decoded.split('|');
+      if (parts.length >= 2 && safeUrl(parts[0]) && parts[1]) {
+        const cur = loadSyncCfg();
+        saveSyncCfg({ url: parts[0].trim(), key: parts[1].trim(), device: cur.device });
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+        showToast('Đã tự động ghép nối đồng bộ 2 chiều với Laptop/Google Sheet!', 'success');
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function buildMagicPhoneLink() {
+    const cfg = loadSyncCfg();
+    if (!safeUrl(cfg.url) || !cfg.key) return '';
+    const base = window.location.origin && window.location.origin.startsWith('http')
+      ? (window.location.origin + window.location.pathname)
+      : 'https://hunghoangphs.github.io/quan-ly-koc/';
+    const token = btoa(cfg.url + '|' + cfg.key).replace(/\+/g, '-').replace(/\//g, '_');
+    return `${base}#sync=${token}`;
+  }
+
+  function getAppsScriptSource(syncKey) {
+    const k = syncKey || 'THAY_MA_BI_MAT_CUA_BAN';
+    return `const SHEET_NAME = 'App_Sync_DB';
+const SYNC_KEY = '${k}';
+const CHUNK_SIZE = 40000;
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+function getSyncSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) sh = ss.insertSheet(SHEET_NAME);
+  return sh;
+}
+function doGet(e) {
+  try {
+    const key = (e && e.parameter && e.parameter.key) || '';
+    if (key !== SYNC_KEY) return jsonOut({ ok: false, error: 'INVALID_KEY' });
+    const sh = getSyncSheet();
+    const updatedAt = String(sh.getRange(1, 1).getValue() || '');
+    const device = String(sh.getRange(1, 2).getValue() || '');
+    const cnt = Number(sh.getRange(1, 3).getValue() || 0);
+    if (!cnt) return jsonOut({ ok: true, empty: true, updatedAt: '', device: '', data: null });
+    const raw = sh.getRange(2, 1, cnt, 1).getValues().map(r => String(r[0] || '')).join('');
+    return jsonOut({ ok: true, empty: !raw, updatedAt, device, data: raw ? JSON.parse(raw) : null });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err) });
+  }
+}
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (body.key !== SYNC_KEY) return jsonOut({ ok: false, error: 'INVALID_KEY' });
+    const sh = getSyncSheet();
+    const incomingAt = String(body.updatedAt || new Date().toISOString());
+    const currentAt = String(sh.getRange(1, 1).getValue() || '');
+    if (!body.force && currentAt && incomingAt < currentAt) {
+      const cnt = Number(sh.getRange(1, 3).getValue() || 0);
+      const raw = cnt ? sh.getRange(2, 1, cnt, 1).getValues().map(r => String(r[0] || '')).join('') : '';
+      return jsonOut({ ok: true, conflict: true, updatedAt: currentAt, data: raw ? JSON.parse(raw) : null });
+    }
+    const rawStr = JSON.stringify(body.data || {});
+    const chunks = [];
+    for (let i = 0; i < rawStr.length; i += CHUNK_SIZE) chunks.push([rawStr.slice(i, i + CHUNK_SIZE)]);
+    if (!chunks.length) chunks.push(['{}']);
+    const prev = Number(sh.getRange(1, 3).getValue() || 0);
+    sh.getRange(1, 1, 1, 3).setValues([[incomingAt, String(body.device || 'Web'), chunks.length]]);
+    sh.getRange(2, 1, chunks.length, 1).setValues(chunks);
+    if (prev > chunks.length) sh.getRange(2 + chunks.length, 1, prev - chunks.length, 1).clearContent();
+    return jsonOut({ ok: true, updatedAt: incomingAt, chunks: chunks.length });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err) });
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}`;
+  }
+
+  window.openCloudSyncModal = function() {
+    const cfg = loadSyncCfg();
+    const ready = isCloudSyncReady();
+    const magicLink = buildMagicPhoneLink();
+    const body = `
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:13px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+          <b>Trạng thái đồng bộ 2 chiều (Laptop ↔ Điện thoại)</b>
+          ${ready ? '<span class="badge badge-success">Đã kết nối Google Sheet</span>' : '<span class="badge badge-warning">Chưa cấu hình URL đồng bộ</span>'}
+        </div>
+        <div style="color:var(--text-2)">
+          ${ready
+            ? `Mọi thay đổi KOC, Phiếu mẫu, Video, Nhân sự và Sản phẩm duyệt sẽ tự động đồng bộ qua Google Sheet của bạn${syncState.lastSyncedAt ? ' · Lần gần nhất: ' + fmtDateTime(syncState.lastSyncedAt) : ''}.`
+            : 'Dán đường link Web App của Google Apps Script (gắn vào Google Sheet của bạn) để mọi máy tính & điện thoại tự động dùng chung dữ liệu trực tiếp.'}
+        </div>
+      </div>
+
+      <form id="cloudSyncForm" class="form-grid" onsubmit="saveCloudSyncForm(event)" style="margin-bottom:14px">
+        <div class="form-group full">
+          <label class="form-label">URL đồng bộ (Google Apps Script Web App) <span class="req">*</span></label>
+          <input class="form-control" name="url" value="${esc(cfg.url)}" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mã bí mật (Sync Key) <span class="req">*</span></label>
+          <input class="form-control" name="key" value="${esc(cfg.key)}" placeholder="KOC_PHS_...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tên thiết bị này</label>
+          <input class="form-control" name="device" value="${esc(cfg.device)}" placeholder="Laptop / iPhone / Android">
+        </div>
+      </form>
+
+      ${ready ? `
+        <div class="card" style="padding:13px 14px;margin-bottom:14px;border-color:var(--primary-border);background:var(--primary-soft)">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:5px">${ico('smartphone', 14)} Ghép nối Điện thoại chỉ với 1 chạm</div>
+          <div style="font-size:12.5px;color:var(--text-2);margin-bottom:9px">
+            Bấm nút dưới để sao chép <b>Link ghép nối</b> rồi gửi qua Zalo cho chính bạn. Mở link đó trên điện thoại đúng 1 lần là điện thoại tự kết nối đồng bộ 2 chiều ngay!
+          </div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm btn-primary" onclick="copyTextQuick('${esc(magicLink)}', 'Đã copy Link ghép nối Điện thoại — gửi qua Zalo để mở trên điện thoại!')">
+              ${ico('copy', 14)} Copy link ghép nối Điện thoại
+            </button>
+            <button type="button" class="btn btn-sm" onclick="cloudSyncPull(true)">${ico('download', 14)} Kéo từ Đám mây</button>
+            <button type="button" class="btn btn-sm" onclick="cloudSyncPush(true, true)">${ico('upload', 14)} Đẩy máy này lên</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="card" style="padding:12px 14px;background:var(--surface-2);margin-bottom:12px;font-size:12.5px">
+        <div style="font-weight:700;margin-bottom:6px">${ico('smartphone', 14)} Cài làm App trên Màn hình chính Điện thoại</div>
+        <div style="color:var(--text-2);line-height:1.55">
+          • <b>iPhone (Safari):</b> Mở link app → bấm nút <b>Chia sẻ (ô vuông mũi tên lên)</b> → chọn <b>Thêm vào MH chính (Add to Home Screen)</b>.<br>
+          • <b>Android (Chrome):</b> Mở link app → bấm dấu <b>⋮</b> góc trên phải → chọn <b>Cài đặt ứng dụng / Thêm vào màn hình chính</b>.
+        </div>
+      </div>
+
+      <details style="font-size:12.5px;color:var(--text-2)">
+        <summary style="cursor:pointer;font-weight:600;color:var(--text)">Xem / Sao chép mã Google Apps Script cầu nối (dùng cho Google Sheet)</summary>
+        <div style="margin-top:8px">
+          <button type="button" class="btn btn-xs" style="margin-bottom:6px" onclick="copyAppsScriptCode()">${ico('copy', 12)} Copy toàn bộ mã Apps Script</button>
+          <textarea class="form-control" rows="6" readonly style="font-family:monospace;font-size:11.5px;background:var(--surface-2)">${esc(getAppsScriptSource(cfg.key))}</textarea>
+        </div>
+      </details>
+    `;
+    const foot = `
+      ${ready ? '<button type="button" class="btn btn-danger" style="margin-right:auto" onclick="disconnectCloudSync()">Ngắt đồng bộ</button>' : ''}
+      <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+      <button type="submit" form="cloudSyncForm" class="btn btn-primary">Lưu &amp; Đồng bộ ngay</button>
+    `;
+    openModal('Đồng bộ 2 chiều Laptop ↔ Điện thoại', body, foot, true);
+  };
+
+  window.copyAppsScriptCode = function() {
+    const cfg = loadSyncCfg();
+    copyTextQuick(getAppsScriptSource(cfg.key), 'Đã sao chép mã Google Apps Script!');
+  };
+
+  window.saveCloudSyncForm = function(e) {
+    e.preventDefault();
+    const f = e.target;
+    const url = f.url.value.trim();
+    const key = f.key.value.trim();
+    const device = f.device.value.trim() || 'Web';
+    if (!safeUrl(url) || !key) {
+      showToast('Vui lòng nhập đúng URL Google Apps Script (https://...) và Mã bí mật.', 'warning');
+      return;
+    }
+    saveSyncCfg({ url, key, device });
+    closeModal();
+    cloudSyncPull(true);
+  };
+
+  window.disconnectCloudSync = function() {
+    if (!confirm('Ngắt kết nối đồng bộ đám mây trên thiết bị này? Dữ liệu cục bộ vẫn được giữ nguyên.')) return;
+    saveSyncCfg({ url: '', key: DEFAULT_SYNC_KEY, device: loadSyncCfg().device });
+    syncState.status = 'idle';
+    syncState.lastSyncedAt = '';
+    renderSyncIndicator();
+    closeModal();
+    showToast('Đã ngắt kết nối đồng bộ đám mây.', 'warning');
+  };
+
+  /* =========================================================================
      15. TOASTS & KEYBOARD SHORTCUTS
      ========================================================================= */
   function showToast(msg, type) {
@@ -5440,12 +5866,27 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
     }
   });
 
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') {
+      if (isCloudSyncReady()) cloudSyncPull(false);
+      fetchTrendsFeed(false);
+    }
+  });
+
+  setInterval(function() {
+    if (document.visibilityState === 'visible' && isCloudSyncReady() && !syncState.dirty) {
+      cloudSyncPull(false);
+    }
+  }, 45000);
+
   /* =========================================================================
      16. BOOTSTRAP
      ========================================================================= */
   applyTheme();
+  handleMagicSyncHash();
   renderApp();
   fetchTrendsFeed(false);
+  if (isCloudSyncReady()) cloudSyncPull(false);
 })();
 </script>
 </body>
