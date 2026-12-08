@@ -7796,6 +7796,13 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     searchTapCatalog(true);
   };
 
+  window.resetTapFilters = function() {
+    tapState.q = '';
+    tapState.campaign = '';
+    tapState.preset = 'all';
+    searchTapCatalog(true);
+  };
+
   window.toggleTapOnlyBetter = function(checked) {
     tapState.onlyBetter = !!checked;
     searchTapCatalog(true);
@@ -7955,7 +7962,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
             <div class="empty-ico">${ico('search', 26)}</div>
             <h3>Không tìm thấy sản phẩm TAP khớp bộ lọc</h3>
             <p>Thử nới bộ lọc sang "Tất cả sản phẩm có Link TAP", đổi từ khóa hoặc chọn chiến dịch khác. Chỉ khi chắc chắn TAP không có mới dùng Link TikTok Shop (Ưu tiên 2).</p>
-            <button class="btn btn-primary" onclick="tapState.q='';tapState.campaign='';tapState.preset='all';searchTapCatalog(true)">Xem tất cả kho TAP</button>
+            <button class="btn btn-primary" onclick="resetTapFilters()">Xem tất cả kho TAP</button>
           </div></div>
         ` : `
           <div class="trend-grid">
@@ -8798,6 +8805,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
 
   /* --- MỤC 1: PHÂN HỆ 4 — QUẢN LÝ SHOP & ĐỐI TÁC --- */
   const shopFilters = { q: '', status: '' };
+  window.setShopFilter = function(key, val) {
+    shopFilters[key] = val;
+    renderApp();
+  };
 
   function renderShopsView() {
     const q = (shopFilters.q || ui.globalSearch || '').toLowerCase();
@@ -8815,8 +8826,8 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     return `
       <div class="toolbar">
         <div class="filter-group">
-          <input class="form-control" style="max-width:260px" placeholder="Tìm tên Shop, SĐT, Zalo, ngành..." value="${esc(shopFilters.q)}" oninput="shopFilters.q=this.value;renderApp()">
-          <select class="filter-select" onchange="shopFilters.status=this.value;renderApp()">
+          <input class="form-control" style="max-width:260px" placeholder="Tìm tên Shop, SĐT, Zalo, ngành..." value="${esc(shopFilters.q)}" oninput="setShopFilter('q', this.value)">
+          <select class="filter-select" onchange="setShopFilter('status', this.value)">
             <option value="">Mọi trạng thái đối tác</option>
             <option value="priority" ${shopFilters.status === 'priority' ? 'selected' : ''}>Đối tác chiến lược (Ưu tiên)</option>
             <option value="active" ${shopFilters.status === 'active' ? 'selected' : ''}>Đang hợp tác</option>
@@ -9048,6 +9059,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
 
   /* --- MỤC 6: PHÂN HỆ 7 — QUẢN LÝ HỢP ĐỒNG & NHẮC NHỞ --- */
   const contractFilters = { partyType: '', state: '' };
+  window.setContractFilter = function(key, val) {
+    contractFilters[key] = val;
+    renderApp();
+  };
 
   function renderContractsView() {
     const list = (db.contracts || []).filter(c => {
@@ -9067,12 +9082,12 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     return `
       <div class="toolbar">
         <div class="filter-group">
-          <select class="filter-select" onchange="contractFilters.partyType=this.value;renderApp()">
+          <select class="filter-select" onchange="setContractFilter('partyType', this.value)">
             <option value="">Tất cả đối tượng (KOC &amp; Shop)</option>
             <option value="koc" ${contractFilters.partyType === 'koc' ? 'selected' : ''}>Hợp đồng KOC</option>
             <option value="shop" ${contractFilters.partyType === 'shop' ? 'selected' : ''}>Hợp đồng Shop / Brand</option>
           </select>
-          <select class="filter-select" onchange="contractFilters.state=this.value;renderApp()">
+          <select class="filter-select" onchange="setContractFilter('state', this.value)">
             <option value="">Mọi trạng thái hợp đồng</option>
             <option value="alert" ${contractFilters.state === 'alert' ? 'selected' : ''}>Cần xử lý / Nhắc gia hạn (${expCount + overCount + incCount})</option>
             <option value="expiring" ${contractFilters.state === 'expiring' ? 'selected' : ''}>Sắp hết hạn</option>
@@ -9397,7 +9412,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
             </div>
             <div class="form-group">
               <label class="form-label">KOC thực hiện (để khớp tệp &amp; thế mạnh kênh)</label>
-              <select class="form-control" name="kocId" onchange="aiStudioState.kocId=this.value">
+              <select class="form-control" name="kocId" onchange="setAiStudioKoc(this.value)">
                 <option value="">— Chung cho mọi KOC —</option>
                 ${db.kocs.map(k => `<option value="${esc(k.id)}" ${aiStudioState.kocId === k.id ? 'selected' : ''}>${esc(k.name)} (${esc(k.niche || 'Đa ngành')})</option>`).join('')}
               </select>
@@ -9520,6 +9535,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       ` : ''}
     `;
   }
+
+  window.setAiStudioKoc = function(val) {
+    aiStudioState.kocId = val || '';
+  };
 
   window.prefillAiFromProduct = function(val) {
     if (!val) return;
@@ -10155,6 +10174,15 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     renderApp();
   };
 
+  window.setKocConnectTab = function(tab) {
+    kocConnectState.tab = tab;
+    renderApp();
+  };
+
+  window.setKocConnectBulkStage = function(val) {
+    kocConnectState.bulkStage = val;
+  };
+
   window.resetKocConnectFlow = function() {
     kocConnectState.input = '';
     kocConnectState.fetched = null;
@@ -10421,13 +10449,13 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
 
       <div class="toolbar">
         <div class="seg-tabs">
-          <button class="seg-tab ${kocConnectState.tab === 'single' ? 'active' : ''}" onclick="kocConnectState.tab='single';renderApp()">
+          <button class="seg-tab ${kocConnectState.tab === 'single' ? 'active' : ''}" onclick="setKocConnectTab('single')">
             1. Kết nối KOC theo ID (@username)
           </button>
-          <button class="seg-tab ${kocConnectState.tab === 'bulk' ? 'active' : ''}" onclick="kocConnectState.tab='bulk';renderApp()">
+          <button class="seg-tab ${kocConnectState.tab === 'bulk' ? 'active' : ''}" onclick="setKocConnectTab('bulk')">
             2. Nhập / Đồng bộ hàng loạt (Partner CSV / Sheet)
           </button>
-          <button class="seg-tab ${kocConnectState.tab === 'sync' ? 'active' : ''}" onclick="kocConnectState.tab='sync';renderApp()">
+          <button class="seg-tab ${kocConnectState.tab === 'sync' ? 'active' : ''}" onclick="setKocConnectTab('sync')">
             3. Cập nhật định kỳ &amp; Quyền API <span class="seg-count">${db.kocs.length}</span>
           </button>
         </div>
@@ -10486,11 +10514,11 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
               </div>
             ` : ''}
 
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:16px">
-              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>Tên &amp; Link kênh</span>${renderFieldAccessBadge(acc.name)}</div>
-              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>Ảnh đại diện &amp; Followers</span>${renderFieldAccessBadge(acc.followers)}</div>
-              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>Tệp KH (Tuổi/Giới tính/Khu vực)</span>${renderFieldAccessBadge(acc.demographics)}</div>
-              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center"><span>GMV &amp; Hiệu quả bán hàng</span>${renderFieldAccessBadge(acc.gmvAndSales)}</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-bottom:16px">
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span>Tên &amp; Link kênh</span>${renderFieldAccessBadge(acc.name)}</div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span>Ảnh đại diện &amp; Followers</span>${renderFieldAccessBadge(acc.followers)}</div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span>Tệp KH (Tuổi/Giới tính/Khu vực)</span>${renderFieldAccessBadge(acc.demographics)}</div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span>GMV &amp; Hiệu quả bán hàng</span>${renderFieldAccessBadge(acc.gmvAndSales)}</div>
             </div>
 
             <form class="form-grid" onsubmit="saveConnectedKocProfile(event)">
@@ -10664,7 +10692,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
             </div>
             <div class="form-group">
               <label class="form-label">Gắn giai đoạn triển khai cho đợt nhập này</label>
-              <select class="form-control" onchange="kocConnectState.bulkStage=this.value">
+              <select class="form-control" onchange="setKocConnectBulkStage(this.value)">
                 <option value="pilot" ${kocConnectState.bulkStage === 'pilot' ? 'selected' : ''}>🧪 Nhóm Chạy thử (Pilot)</option>
                 <option value="waiting" ${kocConnectState.bulkStage === 'waiting' ? 'selected' : ''}>Chờ triển khai</option>
                 <option value="scaling" ${kocConnectState.bulkStage === 'scaling' ? 'selected' : ''}>🚀 Đang Scale</option>
