@@ -2,13 +2,13 @@
   "version": 1,
   "sheetId": "1vFvWonFrpSDn3BK6ojopViMdUuAKzErp6lla2vLw2TA",
   "sheetUrl": "https://docs.google.com/spreadsheets/d/1vFvWonFrpSDn3BK6ojopViMdUuAKzErp6lla2vLw2TA/edit",
-  "lastUpdated": "2026-12-08T09:09:00+07:00",
+  "lastUpdated": "2026-12-08T09:28:00+07:00",
   "latestBatch": {
     "date": "2026-12-08",
     "slot": "08:00",
     "week": "2026-W50",
     "source": "TikTok Shop Partner Center (PHS GROUP · VN)",
-    "summary": "Đợt 08:00 ngày 08/12/2026 — Đồng bộ trực tiếp 20 sản phẩm thật từ TikTok Shop Partner Center (PHS GROUP): 8 sản phẩm có Mẫu Miễn Phí (Free Sample) ưu tiên nhập mẫu gửi KOC + 12 sản phẩm bán chạy nổi bật trải đều 6 ngành hàng."
+    "summary": "Đợt 08:00 ngày 08/12/2026 — Đồng bộ đầy đủ 20 sản phẩm thật từ TikTok Shop Partner Center (PHS GROUP) kèm hình ảnh & link TikTok Shop trực tiếp: 8 sản phẩm có Mẫu Miễn Phí (Free Sample) + 12 sản phẩm bán chạy trải đều 6 ngành hàng."
   },
   "categories": [
     "Mỹ phẩm & Chăm sóc da",
@@ -27,11 +27,13 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Gia dụng thông minh & Đời sống",
-      "sku": "PC-TOPGIA-01",
-      "name": "(ĐA KHO) COMBO 6 bịch khăn giấy đa sắc treo tường — TOPGIAHN",
+      "sku": "1729716416812582998",
+      "name": "(ĐA KHO) COMBO 6 bịch khăn giấy đa sắc treo tường (mua 1 tặng 3 móc treo tường) Giấy Ăn rút an toàn lành tính",
+      "shopName": "TOPGIAHN",
+      "hasFreeSample": true,
       "price": 170200,
       "commissionPct": 15,
-      "salesSignal": "3.2M đã bán · 4.9★ · Có Mẫu Miễn Phí · HH Partner 15% (vs Open 8%) · Shop: TOPGIAHN (4.9★)",
+      "salesSignal": "3.2M đã bán · 4.9★ · Có Mẫu Miễn Phí · HH Partner 15% (vs Open 8%) · Shop: TOPGIAHN",
       "growthPct": 195,
       "score": 98,
       "criteria": [
@@ -40,9 +42,10 @@
         "demo",
         "impulse_price"
       ],
-      "analysis": "Siêu phẩm 3.2 triệu đơn với hoa hồng Partner 15% (gần gấp đôi mức Open 8%) và hỗ trợ Free Sample. Rất dễ quay clip test độ dai, không bụi giấy & treo tường gọn gàng.",
+      "analysis": "Siêu phẩm 3.2 triệu đơn với hoa hồng Partner 15% (gần gấp đôi Open 8%) và hỗ trợ Free Sample. Rất dễ quay clip test độ dai, không bụi giấy & treo tường gọn gàng.",
       "videoHook": "Khăn giấy treo tường bán hơn 3 triệu đơn có gì khác loại thường? Test nhúng nước kéo căng!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1729716416812582998",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/a6644090396e4ef0971e269669f334b5~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "combo"
     },
     {
@@ -53,11 +56,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Mỹ phẩm & Chăm sóc da",
-      "sku": "PC-RHYSMAN-02",
-      "name": "[MUA 1 TẶNG 2] Combo Nam Tính dành cho nam giới RHYS MAN",
+      "sku": "1729698184033634529",
+      "name": "[MUA 1 TẶNG 2] Combo Nam Tính dành cho nam giới RHYS MAN - Sữa tắm gội nam 3 in 1 350ml & Gel rửa mặt 100ml & DDVS 120ml & Nước hoa 10ml",
+      "shopName": "Rhysman Mall",
+      "hasFreeSample": false,
       "price": 419000,
       "commissionPct": 20,
-      "salesSignal": "284.8K đã bán · 4.8★ · HH Partner 20% = 83.800đ/đơn (vs Open 10%) · Shop: Rhysman Mall (5.0★)",
+      "salesSignal": "284.8K đã bán · 4.8★ · HH Partner 20% = 83.800đ/đơn (vs Open 10%) · Shop: Rhysman Mall",
       "growthPct": 168,
       "score": 97,
       "criteria": [
@@ -68,7 +73,8 @@
       ],
       "analysis": "Hoa hồng Partner 20% (gấp đôi Open 10%), mỗi đơn thu về tới 83.800đ từ gian hàng Mall 5.0★. Cực hợp KOC nam giới hoặc bạn gái quay clip tặng quà người yêu.",
       "videoHook": "Mua 1 tặng 2 cho anh em lười chăm sóc cá nhân — 1 combo dùng trọn bộ từ đầu tới chân!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1729698184033634529",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/9b2386d14c2d456b8b3f5c8017af62a5~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "combo"
     },
     {
@@ -79,11 +85,13 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Thời trang & Phụ kiện",
-      "sku": "PC-NESTY-03",
-      "name": "Dép Massage Quai Ngang NESTY Chất Liệu Nhựa Êm Chân",
+      "sku": "1730510454006974619",
+      "name": "Dép Massage Quai Ngang NESTY Chất Liệu Nhựa EVA Cao Cấp NE12",
+      "shopName": "Nesty Store VN",
+      "hasFreeSample": true,
       "price": 103500,
       "commissionPct": 18,
-      "salesSignal": "566.1K đã bán · 4.8★ · Có Mẫu Miễn Phí · HH Partner 18% (vs Open 10%) · Shop: Nesty Store VN (4.9★)",
+      "salesSignal": "566.1K đã bán · 4.8★ · Có Mẫu Miễn Phí · HH Partner 18% (vs Open 10%) · Shop: Nesty Store VN",
       "growthPct": 172,
       "score": 96,
       "criteria": [
@@ -94,7 +102,8 @@
       ],
       "analysis": "Hơn 566K đơn bán, giá 103.5K cực dễ chốt tự phát, có Free Sample và hoa hồng Partner 18% vượt trội so với Open 10%.",
       "videoHook": "Test bẻ gập đôi đôi dép massage hơn 100K bán nửa triệu đôi xem có êm chân thật không!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1730510454006974619",
+      "imageUrl": "https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/409f7f5085104ad3b004c11f594b6e7a~tplv-o3syd03w52-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "đôi"
     },
     {
@@ -105,11 +114,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Sức khỏe, TPCN & Đồ ăn vặt",
-      "sku": "PC-TRAMAMXOI-04",
-      "name": "Trà Mâm Xôi Bốn Vị Thơm Ngọt — Lá Mâm Xôi Rừng",
+      "sku": "1730045691084245710",
+      "name": "Trà Mâm Xôi Bốn Vị Thơm Ngọt",
+      "shopName": "Lá Mâm Xôi Rừng",
+      "hasFreeSample": false,
       "price": 67500,
       "commissionPct": 36,
-      "salesSignal": "187.6K đã bán · 4.7★ · HH Partner 36% = 24.300đ/đơn · Shop: Lá Mâm Xôi Rừng (4.9★)",
+      "salesSignal": "187.6K đã bán · 4.7★ · HH Partner 36% = 24.300đ/đơn · Shop: Lá Mâm Xôi Rừng",
       "growthPct": 160,
       "score": 96,
       "criteria": [
@@ -119,9 +130,10 @@
         "impulse_price",
         "low_comp"
       ],
-      "analysis": "Mức hoa hồng cực cao 36% trên sản phẩm giá chỉ 67.5K, shop 4.9★ uy tín với gần 188K lượt bán. Dễ quay cận cảnh pha trà lên màu đẹp (lưu ý không nói quá công dụng y tế).",
+      "analysis": "Mức hoa hồng cực cao 36% trên sản phẩm giá chỉ 67.5K, shop uy tín với gần 188K lượt bán. Dễ quay cận cảnh pha trà lên màu đẹp (lưu ý không nói quá công dụng y tế).",
       "videoHook": "Pha ấm trà mâm xôi 4 vị chỉ hơn 60K — xem màu nước và mùi thơm cho dân văn phòng!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1730045691084245710",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/1062438616354af3bdea9c115aa27620~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "gói"
     },
     {
@@ -132,11 +144,13 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Thời trang & Phụ kiện",
-      "sku": "PC-JUSTDUN-05",
-      "name": "(Xả kho) Áo thun dài tay siêu co giãn mềm mịn — JUSTDUN STORE",
+      "sku": "1731106974386195274",
+      "name": "(Xả kho) Áo thun dài tay siêu co giãn mềm mịn chất giấy dày dặn Justdun A8",
+      "shopName": "JUSTDUN STORE",
+      "hasFreeSample": true,
       "price": 49000,
       "commissionPct": 17,
-      "salesSignal": "1.1M đã bán · 4.8★ · Có Mẫu Miễn Phí · HH Partner 17% (vs Open 10%) · Shop: JUSTDUN STORE (5.0★)",
+      "salesSignal": "1.1M đã bán · 4.8★ · Có Mẫu Miễn Phí · HH Partner 17% (vs Open 10%) · Shop: JUSTDUN STORE",
       "growthPct": 185,
       "score": 95,
       "criteria": [
@@ -147,7 +161,8 @@
       ],
       "analysis": "Vượt mốc 1.1 triệu đơn, giá 49K siêu dễ bùng đơn phễu mùa thu đông, shop 5.0★ có Free Sample và HH Partner 17%.",
       "videoHook": "Áo thun dài tay 49K bán hơn 1 triệu chiếc — test kéo giãn & phối 3 outfit mùa lạnh!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1731106974386195274",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/fb2c15a245a14adf9733dd7e236d5728~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "chiếc"
     },
     {
@@ -158,11 +173,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Sức khỏe, TPCN & Đồ ăn vặt",
-      "sku": "PC-ADAPHARMA-06",
-      "name": "KẼM ADA NHẬP KHẨU PHÁP + TẶNG KÈM BỌT VỆ SINH NAM 100ML",
+      "sku": "1730999668202965579",
+      "name": "KẼM ADA NHẬP KHẨU PHÁP + TẶNG KÈM BỌT VỆ SINH NAM 100ML, hộp 60 viên",
+      "shopName": "ADAPharma",
+      "hasFreeSample": false,
       "price": 136620,
       "commissionPct": 15,
-      "salesSignal": "701.2K đã bán · 4.8★ · HH Partner 15% (vs Open 12%) · Shop: ADAPharma (4.7★)",
+      "salesSignal": "701.2K đã bán · 4.8★ · HH Partner 15% (vs Open 12%) · Shop: ADAPharma",
       "growthPct": 152,
       "score": 94,
       "criteria": [
@@ -173,7 +190,8 @@
       ],
       "analysis": "Hơn 701K lượt bán, tặng kèm bọt vệ sinh nam 100ml giúp tăng giá trị cảm nhận rõ rệt, giá 136.6K dễ chốt và HH Partner 15%.",
       "videoHook": "Combo bổ sung kẽm nhập khẩu Pháp kèm quà tặng 100ml giá chỉ hơn 130K!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1730999668202965579",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/51f40d57504c4f099c64e1a81aacecbd~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "hộp"
     },
     {
@@ -184,8 +202,10 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Gia dụng thông minh & Đời sống",
-      "sku": "PC-CLEAN-07",
-      "name": "【Bộ 2 gói 10,4 kg】 Nước giặt 5 trong 1 Hoa Anh Đào",
+      "sku": "1734654829624133436",
+      "name": "【Bộ 2 gói 10,4 kg】 Nước giặt 5 trong 1 Hoa Anh Đào | Công nghệ Nhật Bản dịu nhẹ cho da nhạy cảm & quần áo bé",
+      "shopName": "Clean Living Shop",
+      "hasFreeSample": true,
       "price": 237500,
       "commissionPct": 15,
       "salesSignal": "245.1K đã bán · 4.4★ · Có Mẫu Miễn Phí · HH Partner 15% = 35.625đ/đơn (vs Open 10%) · Shop: Clean Living Shop",
@@ -199,7 +219,8 @@
       ],
       "analysis": "Combo siêu hời 10,4kg dùng nhiều tháng, có Free Sample và hoa hồng 15% (35.6K/đơn). Phù hợp KOC mẹ bỉm, gia đình & sinh viên ở ghép.",
       "videoHook": "Combo 10,4kg nước giặt hoa anh đào giá hơn 200K — tính ra mỗi lần giặt tốn bao nhiêu?",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1734654829624133436",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/0974c12dcd824388832bdb54e4e40634~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "bộ"
     },
     {
@@ -210,11 +231,13 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Mẹ & Bé",
-      "sku": "PC-BABYBLISS-08",
-      "name": "【5.2 kg – 1 túi】 Nước giặt quần áo thơm đặc biệt — Baby Bliss Shop",
+      "sku": "1735157466147423970",
+      "name": "【5.2 kg – 1 túi】 Nước giặt quần áo thơm đặc biệt cho bé 5 trong 1 — hương hoa bền lâu 72 giờ",
+      "shopName": "Baby Bliss Shop",
+      "hasFreeSample": true,
       "price": 147000,
       "commissionPct": 15,
-      "salesSignal": "312.9K đã bán · 4.3★ · Có Mẫu Miễn Phí · HH Partner 15% (vs Open 10%) · Shop: Baby Bliss Shop (4.8★)",
+      "salesSignal": "312.9K đã bán · 4.3★ · Có Mẫu Miễn Phí · HH Partner 15% (vs Open 10%) · Shop: Baby Bliss Shop",
       "growthPct": 140,
       "score": 92,
       "criteria": [
@@ -225,7 +248,8 @@
       ],
       "analysis": "Hơn 312K đơn bán, shop Baby Bliss 4.8★ hỗ trợ Free Sample và mức hoa hồng Partner 15% (hơn Open 5%). Dễ triển khai cho tệp KOC Mẹ & Bé.",
       "videoHook": "Túi nước giặt 5,2kg siêu đậm đặc nhà Baby Bliss — test lưu hương sau khi phơi cả ngày!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1735157466147423970",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/393b858f15f44d67958c7bbc407893fa~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "túi"
     },
     {
@@ -236,11 +260,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Sức khỏe, TPCN & Đồ ăn vặt",
-      "sku": "PC-MUOITIEU-09",
-      "name": "(V1) Muối Tiêu Sọ Lá Chanh Sặc Siêu Cay (Chay) — Đặc Sản Tây Ninh",
+      "sku": "1736776413738010154",
+      "name": "(V1) Muối Tiêu Sọ Lá chanh Sặc Siêu Cay (Chay) - Đặc Sản Tây Ninh",
+      "shopName": "Đặc sản Tây Ninh",
+      "hasFreeSample": false,
       "price": 28899,
       "commissionPct": 15,
-      "salesSignal": "394.7K đã bán · 4.6★ · HH Partner 15% · Shop: Đặc sản Tây Ninh (4.5★)",
+      "salesSignal": "394.7K đã bán · 4.6★ · HH Partner 15% · Shop: Đặc sản Tây Ninh",
       "growthPct": 155,
       "score": 92,
       "criteria": [
@@ -251,7 +277,8 @@
       ],
       "analysis": "Đồ ăn vặt/gia vị chấm giá dưới 30K cực dễ tạo video ăn thử kích thích vị giác (chấm xoài, cóc, gà luộc), gần 400K lượt bán.",
       "videoHook": "Chấm xoài non với muối tiêu sọ lá chanh Tây Ninh 29K — nghe tiếng giòn là muốn đặt ngay!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1736776413738010154",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/5d0921ec3cf845cf8f6a9b337693808b~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "hũ"
     },
     {
@@ -262,11 +289,13 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Mỹ phẩm & Chăm sóc da",
-      "sku": "PC-WNNR-10",
-      "name": "Mặt Nạ Ngủ Dưỡng Sáng & Phục Hồi WNNR — 8 Tác Động",
+      "sku": "1736124208046704610",
+      "name": "Mặt Nạ Ngủ Dưỡng Sáng & Phục Hồi WNNR - 8 Tác Dụng Trong 1 (4ml x 150 Thanh)",
+      "shopName": "MTN COSMETICS",
+      "hasFreeSample": true,
       "price": 83700,
       "commissionPct": 13,
-      "salesSignal": "124.4K đã bán · 4.6★ · Có Mẫu Miễn Phí · HH Partner 13% (vs Open 10%) · Shop: MTN COSMETICS (4.9★)",
+      "salesSignal": "124.4K đã bán · 4.6★ · Có Mẫu Miễn Phí · HH Partner 13% (vs Open 10%) · Shop: MTN COSMETICS",
       "growthPct": 135,
       "score": 91,
       "criteria": [
@@ -275,10 +304,11 @@
         "demo",
         "impulse_price"
       ],
-      "analysis": "Giá mềm 83.7K hợp tệp sinh viên & KOC Nano/Micro, shop 4.9★ hỗ trợ Free Sample, dễ quay clip routine skincare ban đêm.",
-      "videoHook": "Mặt nạ ngủ dưới 85K bán hơn 120K hũ — bôi trước khi ngủ sáng dậy test độ ẩm da!",
-      "productUrl": "",
-      "unit": "hũ"
+      "analysis": "Giá mềm 83.7K cho 150 thanh dùng cực lâu, shop 4.9★ hỗ trợ Free Sample, dễ quay clip routine skincare ban đêm.",
+      "videoHook": "Mặt nạ ngủ 150 thanh giá chưa tới 85K bán hơn 120K đơn — test độ ẩm sáng hôm sau!",
+      "productUrl": "https://shop.tiktok.com/view/product/1736124208046704610",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/5eb436ca2f5a4d16a21694122703b44c~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
+      "unit": "hộp"
     },
     {
       "id": "tr_pc_20261208_11",
@@ -288,11 +318,13 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Thời trang & Phụ kiện",
-      "sku": "PC-KAPPA-11",
-      "name": "[CHỈ BÁN ONLINE] Giày Thể Thao Nam Nữ Kappa Chính Hãng",
+      "sku": "1732410486590310305",
+      "name": "[CHỈ BÁN ONLINE] Giày Thể Thao Nam Nữ Kappa Màu Trắng Basic 35225EW",
+      "shopName": "Hoàng Phúc International",
+      "hasFreeSample": true,
       "price": 708999,
       "commissionPct": 10,
-      "salesSignal": "66.8K đã bán · 4.8★ · Có Mẫu Miễn Phí · HH Partner 10% = 70.900đ/đơn (vs Open 5%) · Shop: Hoàng Phúc International (4.8★)",
+      "salesSignal": "66.8K đã bán · 4.8★ · Có Mẫu Miễn Phí · HH Partner 10% = 70.900đ/đơn (vs Open 5%) · Shop: Hoàng Phúc International",
       "growthPct": 125,
       "score": 91,
       "criteria": [
@@ -303,7 +335,8 @@
       ],
       "analysis": "Thương hiệu lớn từ Hoàng Phúc International, hỗ trợ Free Sample và hoa hồng Partner gấp đôi Open (10% = 70.9K/đơn). Phù hợp KOC Mid/Micro chuyên thời trang.",
       "videoHook": "Săn giày Kappa chính hãng Hoàng Phúc bản bán online — mở hộp & lên chân đi bộ cả ngày!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1732410486590310305",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/9abeb46780354594836be9a42e8bb45c~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "đôi"
     },
     {
@@ -314,11 +347,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Mỹ phẩm & Chăm sóc da",
-      "sku": "PC-SHEGLAM-12",
+      "sku": "1731168435154618120",
       "name": "Bút kẻ viền và tạo highlight hai trong một SHEGLAM Fine Line cho vùng mũi",
+      "shopName": "SHEGLAM Store VN",
+      "hasFreeSample": false,
       "price": 154400,
       "commissionPct": 11,
-      "salesSignal": "85.4K đã bán · 4.7★ · HH Partner 11% · Shop: SHEGLAM Store VN (4.9★)",
+      "salesSignal": "85.4K đã bán · 4.7★ · HH Partner 11% · Shop: SHEGLAM Store VN",
       "growthPct": 138,
       "score": 90,
       "criteria": [
@@ -329,7 +364,8 @@
       ],
       "analysis": "Sản phẩm makeup cực ăn hình với video hướng dẫn tạo sống mũi cao trong 10 giây; thương hiệu SHEGLAM đang rất hot với Gen Z.",
       "videoHook": "Mũi tẹt thành mũi cao sau 10 giây chỉ với 1 cây bút 2 đầu SHEGLAM!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1731168435154618120",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/069e6ab7474e41408fd648886b5ca648~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "cây"
     },
     {
@@ -340,8 +376,10 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Mỹ phẩm & Chăm sóc da",
-      "sku": "PC-ZYVIA-13",
-      "name": "Cushion ZYVIA 3 Trong 1 — Che khuyết điểm + Phấn nền",
+      "sku": "1731976002342454843",
+      "name": "Cushion ZYVIA 3 Trong 1, che khuyết điểm + phấn nước + phấn phủ, nhẹ, chống nước và lâu trôi",
+      "shopName": "ZYVIA.VN",
+      "hasFreeSample": true,
       "price": 171818,
       "commissionPct": 10,
       "salesSignal": "158.8K đã bán · 4.6★ · Có Mẫu Miễn Phí · HH Partner 10% (vs Open 5%) · Shop: ZYVIA.VN",
@@ -354,7 +392,8 @@
       ],
       "analysis": "Gần 159K đơn bán, có Free Sample và hoa hồng Partner gấp đôi Open (10% vs 5%). Rất dễ quay clip test che khuyết điểm nửa mặt trực tiếp.",
       "videoHook": "Test che vết thâm mụn nửa mặt bằng Cushion 3in1 giá hơn 170K xem độ bám sau 6 tiếng!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1731976002342454843",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/2d344ca7501e45f7810e50e5c23ca6f9~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "hộp"
     },
     {
@@ -365,11 +404,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Thời trang & Phụ kiện",
-      "sku": "PC-JULIDO-14",
-      "name": "Áo khoác bomber dù hai lớp trượt nước cản gió chống tia UV",
+      "sku": "1730714845191310169",
+      "name": "Áo khoác bomber dù hai lớp trượt nước cản gió chống tia UV menwear jacket",
+      "shopName": "@JULIDO",
+      "hasFreeSample": false,
       "price": 109999,
       "commissionPct": 10,
-      "salesSignal": "718.5K đã bán · 4.6★ · HH Partner 10% · Shop: @JULIDO (4.7★)",
+      "salesSignal": "718.5K đã bán · 4.6★ · HH Partner 10% · Shop: @JULIDO",
       "growthPct": 148,
       "score": 90,
       "criteria": [
@@ -379,7 +420,8 @@
       ],
       "analysis": "Hơn 718K đơn bán, giá 110K đúng mùa gió lạnh cuối năm; quay cảnh đổ nước trượt trên bề mặt vải dù cực bắt mắt.",
       "videoHook": "Đổ thẳng ly nước lên áo khoác bomber 110K bán hơn 700K chiếc xem có thấm không!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1730714845191310169",
+      "imageUrl": "https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/f90d592927b94952bd0bd30bfe4cc000~tplv-o3syd03w52-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "chiếc"
     },
     {
@@ -390,8 +432,10 @@
       "type": "sample_pick",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Mẹ & Bé",
-      "sku": "PC-GIAHUT-15",
-      "name": "Áo Giữ Nhiệt Cổ Cao 5cm Trơn Basic Cho Bé (8–30kg)",
+      "sku": "1730979460478109719",
+      "name": "8-30kg ÁO GIỮ NHIỆT CỔ CAO 5CM TRƠN BASIC CHẤT LIỆU LỤA LÓT NỈ DÀY VỪA CHO BÉ MẶC THU ĐÔNG",
+      "shopName": "Xưởng May Gia Huy",
+      "hasFreeSample": true,
       "price": 25000,
       "commissionPct": 10,
       "salesSignal": "229.3K đã bán · 4.5★ · Có Mẫu Miễn Phí · HH Partner 10% · Shop: Xưởng May Gia Huy",
@@ -403,8 +447,9 @@
         "impulse_price"
       ],
       "analysis": "Giá 25K siêu dễ gom combo 3–5 chiếc/đơn vào mùa lạnh tháng 12, đã bán hơn 229K chiếc và có Free Sample gửi KOC Mẹ & Bé.",
-      "videoHook": "Áo giữ nhiệt cổ 5cm cho bé từ 8–30kg chỉ 25K — kiểm tra chất vải co giãn trước khi mua cả lố!",
-      "productUrl": "",
+      "videoHook": "Áo giữ nhiệt cổ 5cm cho bé từ 8–30kg chỉ 25K — kiểm tra chất vải lót nỉ trước khi mua cả lố!",
+      "productUrl": "https://shop.tiktok.com/view/product/1730979460478109719",
+      "imageUrl": "https://p16-oec-va.ibyteimg.com/tos-maliva-i-o3syd03w52-us/93134190461041f0857f3ce218da2653~tplv-o3syd03w52-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "chiếc"
     },
     {
@@ -415,11 +460,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Mỹ phẩm & Chăm sóc da",
-      "sku": "PC-SIVANNA-16",
-      "name": "Bảng Phấn Mắt 12 Màu + Highlight SIVANNA COLORS Soft Blurring",
+      "sku": "1735862510642562068",
+      "name": "SIVANNA COLORS - Soft Blurring Makeup Palette, 12 Màu Mắt + Highlighter Tạo Khối + Má Hồng HF620",
+      "shopName": "SIVANNA COLORS Vietnam",
+      "hasFreeSample": false,
       "price": 199000,
       "commissionPct": 10,
-      "salesSignal": "76.4K đã bán · 4.7★ · HH Partner 10% · Shop: SIVANNA COLORS VN (5.0★)",
+      "salesSignal": "76.4K đã bán · 4.7★ · HH Partner 10% · Shop: SIVANNA COLORS Vietnam",
       "growthPct": 122,
       "score": 88,
       "criteria": [
@@ -427,9 +474,10 @@
         "demo",
         "impulse_price"
       ],
-      "analysis": "Gian hàng chính hãng 5.0★, bảng 12 màu kèm highlight dễ quay makeup tiệc cuối năm/Giáng sinh.",
+      "analysis": "Gian hàng chính hãng 5.0★, bảng 12 màu kèm highlight & má hồng dễ quay makeup tiệc cuối năm/Giáng sinh.",
       "videoHook": "Makeup đi tiệc Noel nhanh gọn chỉ với 1 bảng mắt 12 ô + bắt sáng chưa tới 200K!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1735862510642562068",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/b1cb47a119fb454885d81f12f6832d10~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "bảng"
     },
     {
@@ -440,8 +488,10 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Công nghệ & Phụ kiện điện tử",
-      "sku": "PC-CASETIFY-17",
-      "name": "Ốp lưng CASETiFY Ripple Case với MagSafe cho iPhone 17 Pro Max / 17 Air",
+      "sku": "1736671990512321835",
+      "name": "Ốp lưng CASETiFY Ripple Case với MagSafe cho iPhone 17 Pro Max / 17 Air / 16 Pro Max — silicon lỏng chống sốc",
+      "shopName": "Umi Cases",
+      "hasFreeSample": false,
       "price": 271800,
       "commissionPct": 10,
       "salesSignal": "70.1K đã bán · 4.8★ · HH Partner 10% = 27.180đ/đơn · Shop: Umi Cases",
@@ -455,7 +505,8 @@
       ],
       "analysis": "Bắt đúng sóng dòng iPhone 17 series mới, hơn 70K lượt bán và 4.8★; dễ quay cận cảnh vân sóng Ripple & test lực hút sạc MagSafe.",
       "videoHook": "Lên ốp vân sóng MagSafe cho iPhone 17 Pro Max — test độ bám nam châm và cảm giác cầm tay!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1736671990512321835",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/03fe3226a3aa4f65835e0cde608d1458~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "chiếc"
     },
     {
@@ -466,11 +517,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Gia dụng thông minh & Đời sống",
-      "sku": "PC-SIPIAO-18",
-      "name": "[10 bịch] Caipiao Giấy treo gấu dễ thương 10 gói mỗi thùng",
+      "sku": "1735636051366479647",
+      "name": "[10 bịch] Caipiao Giấy treo gấu dễ thương 10 gói mỗi thùng, mềm mại an toàn thoải mái",
+      "shopName": "Sipiao Facial Tissue",
+      "hasFreeSample": false,
       "price": 100926,
       "commissionPct": 6,
-      "salesSignal": "1.0M đã bán · 4.6★ · HH Partner 6% · Shop: Sipiao Facial Tissue (5.0★)",
+      "salesSignal": "1.0M đã bán · 4.6★ · HH Partner 6% · Shop: Sipiao Facial Tissue",
       "growthPct": 130,
       "score": 86,
       "criteria": [
@@ -480,7 +533,8 @@
       ],
       "analysis": "Sản phẩm phễu 1 triệu lượt bán từ shop 5.0★, giá 100.9K cho 10 bịch rất dễ kéo tương tác & đơn đầu cho KOC mới.",
       "videoHook": "Thùng 10 bịch giấy gấu 100K bán hơn 1 triệu thùng — mở kiểm tra độ dày từng tờ!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1735636051366479647",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/66b1eeca39f54b28af80b0459ea4bc98~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "thùng"
     },
     {
@@ -491,11 +545,13 @@
       "type": "bestseller",
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Thời trang & Phụ kiện",
-      "sku": "PC-HAPAS-19",
-      "name": "Túi Xách Nữ Đeo Chéo Ô Trám Nắp Gập HAPAS HAP01 — TDC20138",
+      "sku": "1729418786826324731",
+      "name": "HAP01 Túi Xách Nữ Đeo Chéo Ô Trám Nắp Gập HAPAS - TDC20138 Bag Women",
+      "shopName": "HAPAS",
+      "hasFreeSample": false,
       "price": 648850,
       "commissionPct": 5,
-      "salesSignal": "85.3K đã bán · 4.9★ · Earn 32.442đ/đơn · Shop: HAPAS (4.9★)",
+      "salesSignal": "85.3K đã bán · 4.9★ · Earn 32.442đ/đơn · Shop: HAPAS",
       "growthPct": 115,
       "score": 85,
       "criteria": [
@@ -505,7 +561,8 @@
       ],
       "analysis": "Thương hiệu túi nội địa uy tín 4.9★ với 85.3K lượt bán, form sang dễ quay phối đồ công sở & đi tiệc cuối năm.",
       "videoHook": "Túi ô trám HAPAS 4.9 sao đựng vừa những gì? Phối thử 2 set đồ đi làm & đi tiệc!",
-      "productUrl": "",
+      "productUrl": "https://shop.tiktok.com/view/product/1729418786826324731",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/4eaa71c6837a4204ab7b33aae1c4d9a8~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "chiếc"
     },
     {
@@ -517,19 +574,22 @@
       "source": "TikTok Shop Partner Center (PHS GROUP)",
       "category": "Gia dụng thông minh & Đời sống",
       "sku": "1729627724423137715",
-      "name": "[GAABOR Độc quyền] Nồi chiên không dầu Gaabor AF65M-BK01A",
+      "name": "[GAABOR Độc quyền] Nồi chiên không dầu Gaabor AF65M-BK01A dung tích 6.5L công suất 1400W lòng nồi chống dính",
+      "shopName": "GAABOR",
+      "hasFreeSample": false,
       "price": 960000,
       "commissionPct": 3,
-      "salesSignal": "49.4K đã bán · 4.8★ · Earn 28.800đ/đơn · Shop: GAABOR (4.3★)",
+      "salesSignal": "49.4K đã bán · 4.8★ · Earn 28.800đ/đơn · Shop: GAABOR",
       "growthPct": 110,
       "score": 83,
       "criteria": [
         "growth",
         "demo"
       ],
-      "analysis": "Mẫu nồi chiên không dầu bản độc quyền gần 50K đơn bán, đánh giá 4.8★ — dễ quay video nấu món ngon 15 phút cho gia đình.",
-      "videoHook": "Test nướng gà nguyên con trong nồi chiên không dầu Gaabor bản độc quyền dưới 1 triệu!",
+      "analysis": "Mẫu nồi chiên không dầu bản độc quyền 6.5L gần 50K đơn bán, đánh giá 4.8★ — dễ quay video nấu món ngon 15 phút cho gia đình.",
+      "videoHook": "Test nướng gà nguyên con trong nồi chiên không dầu Gaabor 6.5L bản độc quyền dưới 1 triệu!",
       "productUrl": "https://shop.tiktok.com/view/product/1729627724423137715",
+      "imageUrl": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/4432c67521044820b78928011b4f0184~tplv-aphluv4xwc-resize-jpeg:300:300.jpeg?dr=15584&from=520841845&idc=my2&ps=933b5bde&shcp=6c17ea28&shp=1f0b6a75&t=555f072d",
       "unit": "chiếc"
     }
   ],
@@ -590,7 +650,7 @@
       "bestsellers": 12,
       "samplePicks": 8,
       "status": "Thành công",
-      "note": "Chạy thử thành công từ Product Marketplace (market=7), lọc 20 SP thực tế kèm Free Sample & HH Partner"
+      "note": "Đồng bộ đầy đủ 20 SP thực tế từ Product Marketplace (kèm 100% ảnh sản phẩm & link TikTok Shop)"
     }
   ]
 }

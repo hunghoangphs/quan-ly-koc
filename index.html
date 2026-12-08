@@ -1349,6 +1349,60 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 @media (max-width: 760px) {
   .trend-grid { grid-template-columns: 1fr; }
 }
+
+/* Product Thumbnails & Direct Links */
+.prod-thumb-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  color: var(--text-3);
+  position: relative;
+}
+.prod-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.prod-thumb-lg { width: 86px; height: 86px; border-radius: 11px; }
+.prod-thumb-md { width: 46px; height: 46px; border-radius: 9px; }
+.prod-thumb-sm { width: 38px; height: 38px; border-radius: 8px; }
+.trend-prod-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.trend-link-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.prod-inline-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.prod-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  padding: 3px 8px;
+  border-radius: 7px;
+  text-decoration: none;
+}
+.prod-link-chip:hover { text-decoration: none; background: var(--primary); color: #fff; }
 </style>
 </head>
 <body>
@@ -1516,6 +1570,34 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     if (/^https?:\/\//i.test(trimmed)) return trimmed;
     return '';
   }
+
+  function renderProductThumb(imageUrl, name, sizeCls, linkUrl) {
+    const img = safeUrl(imageUrl);
+    const link = safeUrl(linkUrl);
+    const cls = sizeCls || 'prod-thumb-md';
+    const icoSize = cls === 'prod-thumb-lg' ? 28 : cls === 'prod-thumb-sm' ? 16 : 20;
+    const fallback = ico('box', icoSize);
+    const inner = img
+      ? `<img src="${esc(img)}" alt="${esc(name || 'Sản phẩm')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';"><span style="display:none;align-items:center;justify-content:center">${fallback}</span>`
+      : fallback;
+    if (link) {
+      return `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="prod-thumb-wrap ${cls}" title="Mở sản phẩm trên TikTok Shop">${inner}</a>`;
+    }
+    return `<span class="prod-thumb-wrap ${cls}">${inner}</span>`;
+  }
+
+  window.copyTextQuick = function(text, label) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(label || 'Đã sao chép vào bộ nhớ tạm!', 'success');
+      }).catch(() => {
+        prompt('Sao chép liên kết:', text);
+      });
+    } else {
+      prompt('Sao chép liên kết:', text);
+    }
+  };
 
   function uid(prefix) {
     return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
@@ -2810,8 +2892,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                   return `
                     <tr>
                       <td>
-                        <div class="cell-primary">${esc(pr ? pr.name : '—')}</div>
-                        <div class="cell-sub">${esc(s.code)}${s.trackingCode ? ' · VĐ: ' + esc(s.trackingCode) : ''}</div>
+                        <div class="prod-inline-cell">
+                          ${renderProductThumb(pr && pr.imageUrl, pr && pr.name, 'prod-thumb-sm', pr && pr.productUrl)}
+                          <div style="min-width:0">
+                            <div class="cell-primary">
+                              ${esc(pr ? pr.name : '—')}
+                              ${pr && safeUrl(pr.productUrl) ? ` <a href="${esc(safeUrl(pr.productUrl))}" target="_blank" rel="noopener noreferrer" title="Mở link sản phẩm">${ico('external', 12)}</a>` : ''}
+                            </div>
+                            <div class="cell-sub">${esc(s.code)}${s.trackingCode ? ' · VĐ: ' + esc(s.trackingCode) : ''}</div>
+                          </div>
+                        </div>
                       </td>
                       <td>
                         <a href="javascript:void(0)" class="cell-primary" onclick="openKocDrawer('${esc(s.kocId)}')">${esc(koc ? koc.name : '—')}</a>
@@ -2866,9 +2956,15 @@ textarea.form-control { resize: vertical; min-height: 76px; }
             return `
               <div class="m-card">
                 <div class="m-card-head">
-                  <div>
-                    <div class="cell-primary">${esc(pr ? pr.name : '—')}</div>
-                    <div class="cell-sub">${esc(s.code)} · <a href="javascript:void(0)" onclick="openKocDrawer('${esc(s.kocId)}')">${esc(koc ? koc.name : '—')}</a></div>
+                  <div class="prod-inline-cell">
+                    ${renderProductThumb(pr && pr.imageUrl, pr && pr.name, 'prod-thumb-md', pr && pr.productUrl)}
+                    <div style="min-width:0">
+                      <div class="cell-primary">
+                        ${esc(pr ? pr.name : '—')}
+                        ${pr && safeUrl(pr.productUrl) ? ` <a href="${esc(safeUrl(pr.productUrl))}" target="_blank" rel="noopener noreferrer">${ico('external', 12)}</a>` : ''}
+                      </div>
+                      <div class="cell-sub">${esc(s.code)} · <a href="javascript:void(0)" onclick="openKocDrawer('${esc(s.kocId)}')">${esc(koc ? koc.name : '—')}</a></div>
+                    </div>
                   </div>
                   <span class="badge ${m.statusBadge}">${m.statusLabel}</span>
                 </div>
@@ -3181,10 +3277,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                 return `
                   <div class="card" style="padding:13px 15px">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-                      <div>
-                        <div style="font-weight:700;font-size:14.5px">${esc(pr ? pr.name : '—')} <span class="tag">${esc(s.code)}</span></div>
-                        <div style="font-size:12.5px;color:var(--text-3);margin-top:2px">
-                          Gửi: ${fmtDate(s.sentDate)} · Nhận: ${fmtDate(s.receivedDate)} · Hạn: <b style="color:${m.isOverdue ? 'var(--danger)' : 'var(--text)'}">${fmtDate(s.deadline)}</b>
+                      <div class="prod-inline-cell" style="flex:1">
+                        ${renderProductThumb(pr && pr.imageUrl, pr && pr.name, 'prod-thumb-md', pr && pr.productUrl)}
+                        <div style="min-width:0">
+                          <div style="font-weight:700;font-size:14.5px">
+                            ${esc(pr ? pr.name : '—')} <span class="tag">${esc(s.code)}</span>
+                            ${pr && safeUrl(pr.productUrl) ? ` <a href="${esc(safeUrl(pr.productUrl))}" target="_blank" rel="noopener noreferrer" title="Mở sản phẩm">${ico('external', 12)}</a>` : ''}
+                          </div>
+                          <div style="font-size:12.5px;color:var(--text-3);margin-top:2px">
+                            Gửi: ${fmtDate(s.sentDate)} · Nhận: ${fmtDate(s.receivedDate)} · Hạn: <b style="color:${m.isOverdue ? 'var(--danger)' : 'var(--text)'}">${fmtDate(s.deadline)}</b>
+                          </div>
                         </div>
                       </div>
                       <div style="display:flex;gap:5px;align-items:center">
@@ -3333,8 +3435,17 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                 ${list.map(({ product: p, stat }) => `
                   <tr>
                     <td>
-                      <div class="cell-primary">${esc(p.name)}</div>
-                      <div class="cell-sub">${esc(p.sku)}${p.note ? ' · ' + esc(p.note) : ''}</div>
+                      <div class="prod-inline-cell">
+                        ${renderProductThumb(p.imageUrl, p.name, 'prod-thumb-md', p.productUrl)}
+                        <div style="min-width:0">
+                          <div class="cell-primary">${esc(p.name)}</div>
+                          <div class="cell-sub" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                            <span>${esc(p.sku)}</span>
+                            ${safeUrl(p.productUrl) ? `<a href="${esc(safeUrl(p.productUrl))}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:1px 6px;font-size:11px">Link SP ${ico('external', 11)}</a>` : ''}
+                            ${p.note ? `<span>· ${esc(p.note)}</span>` : ''}
+                          </div>
+                        </div>
+                      </div>
                     </td>
                     <td><span class="tag">${esc(p.category || 'Khác')}</span></td>
                     <td class="num">${fmtMoney(p.price)}</td>
@@ -3368,9 +3479,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           ${list.map(({ product: p, stat }) => `
             <div class="m-card">
               <div class="m-card-head">
-                <div>
-                  <div class="cell-primary">${esc(p.name)}</div>
-                  <div class="cell-sub">${esc(p.sku)} · ${esc(p.category || 'Khác')} · ${fmtMoney(p.price)}</div>
+                <div class="prod-inline-cell">
+                  ${renderProductThumb(p.imageUrl, p.name, 'prod-thumb-md', p.productUrl)}
+                  <div style="min-width:0">
+                    <div class="cell-primary">${esc(p.name)}</div>
+                    <div class="cell-sub">${esc(p.sku)} · ${esc(p.category || 'Khác')} · ${fmtMoney(p.price)}</div>
+                    ${safeUrl(p.productUrl) ? `<div style="margin-top:4px"><a href="${esc(safeUrl(p.productUrl))}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:2px 7px;font-size:11.5px">Mở TikTok Shop ${ico('external', 11)}</a></div>` : ''}
+                  </div>
                 </div>
                 <span class="badge badge-primary num">${stat.sampleRate}% ra video</span>
               </div>
@@ -4222,6 +4337,14 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           <input class="form-control" name="unit" value="${esc(p ? p.unit : 'mẫu')}" placeholder="chai, hộp, chiếc...">
         </div>
         <div class="form-group full">
+          <label class="form-label">Link sản phẩm (TikTok Shop)</label>
+          <input class="form-control" name="productUrl" value="${esc(p ? (p.productUrl || '') : '')}" placeholder="https://shop.tiktok.com/view/product/...">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Link hình ảnh sản phẩm</label>
+          <input class="form-control" name="imageUrl" value="${esc(p ? (p.imageUrl || '') : '')}" placeholder="https://... (URL ảnh đại diện sản phẩm)">
+        </div>
+        <div class="form-group full">
           <label class="form-label">Ghi chú sản phẩm / Brief nhanh</label>
           <textarea class="form-control" name="note" placeholder="USP sản phẩm, mức hoa hồng affiliate, lưu ý quay video...">${esc(p ? p.note : '')}</textarea>
         </div>
@@ -4244,6 +4367,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       price: Math.max(0, Number(f.price.value) || 0),
       stock: Math.max(0, Number(f.stock.value) || 0),
       unit: f.unit.value.trim() || 'mẫu',
+      productUrl: f.productUrl ? f.productUrl.value.trim() : '',
+      imageUrl: f.imageUrl ? f.imageUrl.value.trim() : '',
       note: f.note.value.trim(),
       active: true
     };
@@ -4570,12 +4695,12 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       });
       filename = `ho-so-koc-${todayStr()}.csv`;
     } else if (type === 'trends') {
-      headers = ['Mã', 'Ngày', 'Đợt', 'Tuần', 'Phân loại', 'Ngành hàng', 'SKU', 'Tên sản phẩm', 'Giá bán', 'Hoa hồng (%)', 'Tín hiệu bán hàng', 'Tăng trưởng (%)', 'Điểm tiềm năng', 'Trạng thái duyệt', 'Phân tích chi tiết', 'Gợi ý Hook / Kịch bản', 'Nguồn', 'Link sản phẩm'];
+      headers = ['Mã', 'Ngày', 'Đợt', 'Tuần', 'Phân loại', 'Ngành hàng', 'Product ID / SKU', 'Tên sản phẩm', 'Shop', 'Giá bán', 'Hoa hồng (%)', 'Tín hiệu bán hàng', 'Tăng trưởng (%)', 'Điểm tiềm năng', 'Trạng thái duyệt', 'Phân tích chi tiết', 'Gợi ý Hook / Kịch bản', 'Nguồn', 'Link sản phẩm', 'Link hình ảnh'];
       const items = getFilteredTrendItems(true);
       rows = items.map(it => {
         const st = getTrendStatus(it.id);
         const stLabel = st === 'approved' ? 'Đã duyệt' : st === 'dismissed' ? 'Đã bỏ qua' : 'Chờ duyệt';
-        return [it.id, it.date || '', it.slot || '', it.week || '', it.type === 'sample_pick' ? 'Gợi ý nhập mẫu KOC' : 'Bán chạy / Tăng trưởng', it.category || '', it.sku || '', it.name || '', it.price || 0, it.commissionPct || 0, it.salesSignal || '', it.growthPct || 0, it.score || 0, stLabel, it.analysis || '', it.videoHook || '', it.source || '', it.productUrl || ''];
+        return [it.id, it.date || '', it.slot || '', it.week || '', it.type === 'sample_pick' ? 'Gợi ý nhập mẫu KOC' : 'Bán chạy / Tăng trưởng', it.category || '', it.sku || '', it.name || '', it.shopName || '', it.price || 0, it.commissionPct || 0, it.salesSignal || '', it.growthPct || 0, it.score || 0, stLabel, it.analysis || '', it.videoHook || '', it.source || '', it.productUrl || '', it.imageUrl || ''];
       });
       filename = `xu-huong-tiktok-${todayStr()}.csv`;
     } else {
@@ -4911,9 +5036,21 @@ textarea.form-control { resize: vertical; min-height: 76px; }
               <tbody>
                 ${persistRows.map(p => {
                   const st = getTrendStatus(p.latest.id);
+                  const pLink = safeUrl(p.latest.productUrl);
                   return `
                     <tr>
-                      <td><div class="cell-primary">${esc(p.name)}</div><div class="cell-sub">${esc(p.sku || '')}</div></td>
+                      <td>
+                        <div class="prod-inline-cell">
+                          ${renderProductThumb(p.latest.imageUrl, p.name, 'prod-thumb-sm', p.latest.productUrl)}
+                          <div style="min-width:0">
+                            <div class="cell-primary">${esc(p.name)}</div>
+                            <div class="cell-sub" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                              <span>ID: ${esc(p.sku || '—')}</span>
+                              ${pLink ? `<a href="${esc(pLink)}" target="_blank" rel="noopener noreferrer" class="prod-link-chip" style="padding:1px 6px;font-size:11px">Link SP ${ico('external', 11)}</a>` : ''}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
                       <td><span class="tag">${esc(p.category)}</span></td>
                       <td class="num"><span class="badge ${p.dates.size >= 2 ? 'badge-danger' : 'badge-neutral'}">${p.dates.size} ngày (${p.count} đợt)</span></td>
                       <td class="num">${fmtMoney(p.latest.price)}</td>
@@ -4992,13 +5129,25 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           <span class="trend-score num ${scoreCls}" title="Điểm tiềm năng tổng hợp 5 tiêu chí">${it.score || 85}/100</span>
         </div>
 
-        <div>
-          <div style="font-weight:700;font-size:15px;line-height:1.35">
-            ${esc(it.name)}
-            ${link ? ` <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Mở link sản phẩm">${ico('external', 12)}</a>` : ''}
-          </div>
-          <div class="cell-sub">
-            SKU: ${esc(it.sku || '—')} · ${fmtDate(it.date)} (${esc(it.slot || '08:00')}) · ${esc(it.source || 'TikTok Shop')}
+        <div class="trend-prod-head">
+          ${renderProductThumb(it.imageUrl, it.name, 'prod-thumb-lg', it.productUrl)}
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:700;font-size:14.5px;line-height:1.35">
+              ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" style="color:var(--text)">${esc(it.name)}</a>` : esc(it.name)}
+            </div>
+            <div class="cell-sub" style="margin-top:4px">
+              ${it.shopName ? `<b>${esc(it.shopName)}</b> · ` : ''}ID: ${esc(it.sku || '—')} · ${fmtDate(it.date)} (${esc(it.slot || '08:00')})
+            </div>
+            ${link ? `
+              <div class="trend-link-bar" style="margin-top:7px">
+                <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="prod-link-chip">
+                  ${ico('external', 12)} Mở trên TikTok Shop
+                </a>
+                <button type="button" class="btn btn-xs" onclick="copyTextQuick('${esc(link)}', 'Đã sao chép link sản phẩm TikTok Shop!')">
+                  ${ico('copy', 12)} Copy link SP
+                </button>
+              </div>
+            ` : ''}
           </div>
         </div>
 
@@ -5076,11 +5225,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         price: Math.max(0, Number(it.price) || 0),
         stock: 10,
         unit: it.unit || 'mẫu',
+        productUrl: it.productUrl || '',
+        imageUrl: it.imageUrl || '',
         active: true,
-        note: `[Xu hướng TikTok · HH ${it.commissionPct || 0}%] ${it.videoHook ? 'Hook: ' + it.videoHook : (it.analysis || '')}`.trim(),
+        note: `[Xu hướng TikTok · HH ${it.commissionPct || 0}%${it.shopName ? ' · ' + it.shopName : ''}] ${it.videoHook ? 'Hook: ' + it.videoHook : (it.analysis || '')}`.trim(),
         createdAt: new Date().toISOString()
       };
       db.products.unshift(existing);
+    } else {
+      if (!existing.productUrl && it.productUrl) existing.productUrl = it.productUrl;
+      if (!existing.imageUrl && it.imageUrl) existing.imageUrl = it.imageUrl;
     }
 
     saveDB();
@@ -5207,6 +5361,7 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
       const growthMatch = String(signal).match(/(\d+)\s*%/);
       const growthPct = growthMatch ? Number(growthMatch[1]) : 100;
       const productUrl = cols[6] || '';
+      const imageUrl = cols[7] || '';
       const scored = computeTrendScore(price, comm, growthPct);
 
       db.customTrends.unshift({
@@ -5228,6 +5383,7 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
         analysis: `Nhập trực tiếp từ TikTok Shop Partner Center · Hoa hồng ${comm}% · Giá ${fmtMoney(price)}.`,
         videoHook: '',
         productUrl,
+        imageUrl,
         unit: 'mẫu'
       });
       added++;
