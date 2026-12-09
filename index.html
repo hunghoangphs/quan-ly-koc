@@ -1548,6 +1548,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
+<script src="./supabase-bridge.js?v=1"></script>
 <script>
 (function() {
   'use strict';
@@ -2086,8 +2087,12 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       db.meta.updatedAt = new Date().toISOString();
     }
     saveRaw(db);
-    if (!skipCloudPush && typeof scheduleCloudPush === 'function') {
-      scheduleCloudPush();
+    if (!skipCloudPush) {
+      if (window.PHS_SB && window.PHS_SB.isConfigured()) {
+        window.PHS_SB.schedulePush();
+      } else if (typeof scheduleCloudPush === 'function') {
+        scheduleCloudPush();
+      }
     }
   }
 
@@ -12437,6 +12442,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   }
 
   function renderAuthGate() {
+    if (window.PHS_SB && window.PHS_SB.isConfigured()) {
+      window.PHS_SB.renderAuthOverlay(false);
+      return;
+    }
     const ov = document.getElementById('authOverlay');
     if (!ov) return;
     const locked = Boolean(db.settings && db.settings.requireLogin) && !isSessionVerified();
@@ -12453,13 +12462,13 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
             <img src="./icon-192.png" alt="PHS GROUP" style="width:48px;height:48px;border-radius:11px;border:1px solid var(--border)">
             <div>
               <div style="font-weight:800;font-size:17px"><span style="color:#dc2626">PHS</span> GROUP · KOC Hub</div>
-              <div style="font-size:12.5px;color:var(--text-3)">Đăng nhập bằng Tài khoản &amp; Mã PIN được cấp</div>
+              <div style="font-size:12.5px;color:var(--text-3)">Đăng nhập nội bộ (Admin · Quản lý · Nhân viên)</div>
             </div>
           </div>
           <form class="form-grid" onsubmit="submitAuthGateLogin(event)">
             <div class="form-group full">
               <label class="form-label">Tên đăng nhập <span class="req">*</span></label>
-              <input class="form-control" name="username" required autocomplete="username" placeholder="VD: admin, nhanvien1, koc_halinh...">
+              <input class="form-control" name="username" required autocomplete="username" placeholder="VD: admin, quanly1, nhanvien1...">
             </div>
             <div class="form-group full">
               <label class="form-label">Mã PIN / Mật khẩu <span class="req">*</span></label>
@@ -12469,8 +12478,9 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
               <button type="submit" class="btn btn-primary btn-block">🔐 Đăng nhập hệ thống</button>
             </div>
           </form>
-          <div style="font-size:11.5px;color:var(--text-3);margin-top:12px;line-height:1.5">
-            Chế độ <b>Bắt buộc đăng nhập</b> đang được Admin bật. Liên hệ Admin PHS GROUP để nhận tài khoản &amp; mã PIN.
+          <div style="font-size:11.5px;color:var(--text-3);margin-top:12px;line-height:1.5;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span>Chế độ khóa đăng nhập đang bật.</span>
+            <a href="javascript:void(0)" onclick="window.PHS_SB && window.PHS_SB.openSupabaseConfigModal()" style="color:#2563eb;font-weight:700">⚡ Kết nối Supabase Gmail Auth</a>
           </div>
         </div>
       `;
@@ -12482,6 +12492,11 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   };
 
   window.logoutCurrentSession = function() {
+    if (window.PHS_SB && window.PHS_SB.isConfigured()) {
+      closeModal();
+      window.PHS_SB.signOut();
+      return;
+    }
     try {
       localStorage.removeItem(SESSION_VERIFIED_KEY);
       localStorage.removeItem(SESSION_KEY);
@@ -12527,58 +12542,92 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
 
   function getCurrentUserLabel() {
     const s = getActiveSession();
-    return s ? `${s.name} (${s.role === 'admin' ? 'Admin' : s.role === 'staff' ? 'Nhân sự' : 'KOC'})` : 'Admin';
+    const lbl = s && s.role === 'admin' ? 'Admin' : s && s.role === 'manager' ? 'Quản lý' : 'Nhân viên';
+    return s ? `${s.name} (${lbl})` : 'Admin';
   }
 
   function isAdminSession() {
+    if (window.PHS_SB && window.PHS_SB.isConfigured()) return window.PHS_RBAC.isAdmin();
     const s = getActiveSession();
     return !s || s.role === 'admin';
+  }
+
+  function isManagerOrAdminSession() {
+    if (window.PHS_SB && window.PHS_SB.isConfigured()) return window.PHS_RBAC.isManagerOrAdmin();
+    const s = getActiveSession();
+    return !s || s.role === 'admin' || s.role === 'manager';
   }
 
   function renderSessionStrip() {
     const el = document.getElementById('sessionUserStrip');
     if (!el) return;
     const s = getActiveSession();
-    const roleLabel = s.role === 'admin' ? 'Admin' : s.role === 'staff' ? 'Nhân sự' : 'KOC';
-    const roleCls = s.role === 'admin' ? 'badge-danger' : s.role === 'staff' ? 'badge-primary' : 'badge-success';
+    const roleLabel = s.role === 'admin' ? 'Admin' : s.role === 'manager' ? 'Quản lý' : 'Nhân viên';
+    const roleCls = s.role === 'admin' ? 'badge-danger' : s.role === 'manager' ? 'badge-warning' : 'badge-primary';
+    const sbTag = (window.PHS_SB && window.PHS_SB.isConfigured()) ? ' · ☁️' : '';
     el.innerHTML = `
       <div style="min-width:0;overflow:hidden">
         <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.name)}</div>
-        <span class="badge ${roleCls}" style="font-size:10px;padding:1px 6px">${roleLabel}</span>
+        <span class="badge ${roleCls}" style="font-size:10px;padding:1px 6px">${roleLabel}${sbTag}</span>
       </div>
-      <button type="button" class="btn btn-xs" onclick="openAccountSwitchModal()" title="Đăng nhập / Đổi tài khoản Admin, Nhân sự hoặc KOC">Đổi TK</button>
+      <button type="button" class="btn btn-xs" onclick="openAccountSwitchModal()" title="Tài khoản &amp; Đăng xuất">Tài khoản</button>
     `;
   }
 
   window.openAccountSwitchModal = function() {
     const s = getActiveSession();
+    if (window.PHS_SB && window.PHS_SB.isConfigured()) {
+      const roleLabel = window.PHS_RBAC.roleLabel(s.role);
+      const body = `
+        <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:#111827;color:#fff;margin-bottom:14px">
+          <img src="./icon-192.png" alt="PHS" style="width:42px;height:42px;border-radius:9px">
+          <div>
+            <div style="font-weight:800;font-size:15px"><span style="color:#ef4444">PHS</span> GROUP · Supabase Gmail Auth</div>
+            <div style="font-size:12px;color:#d1d5db">${esc(s.name)} (${esc(s.email || s.username)})</div>
+            <div style="font-size:11.5px;color:#93c5fd;margin-top:2px">Vai trò: <b>${esc(roleLabel)}</b>${s.teamName ? ` · Team: <b>${esc(s.teamName)}</b>` : ''}</div>
+          </div>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-2);line-height:1.6">
+          • <b>Phân quyền đang áp dụng ở cấp Cơ sở dữ liệu (PostgreSQL RLS).</b><br>
+          • Đồng bộ ngầm tự động giữa điện thoại &amp; máy tính mỗi 12 giây.<br>
+          ${window.PHS_RBAC.isAdmin() ? '• Bạn là <b>Admin</b>: Có toàn quyền duyệt tài khoản mới, phân Team, xóa dữ liệu và cài đặt hệ thống.' : window.PHS_RBAC.isManager() ? '• Bạn là <b>Quản lý</b>: Điều phối KOC &amp; đơn mẫu trong Team mình, được Xuất Excel Team (không xóa cứng).' : '• Bạn là <b>Nhân viên</b>: Quản lý KOC được phân công, dùng chung Kho SP &amp; Link TAP.'}
+        </div>
+      `;
+      const foot = `
+        <button type="button" class="btn btn-danger" style="margin-right:auto" onclick="logoutCurrentSession()">Đăng xuất</button>
+        ${window.PHS_RBAC.isAdmin() ? `<button type="button" class="btn" onclick="closeModal();window.PHS_SB.openSupabaseConfigModal()">⚙️ Cấu hình Supabase</button>` : ''}
+        <button type="button" class="btn btn-primary" onclick="closeModal();window.PHS_SB.pullAllFromSupabase(false)">🔄 Đồng bộ ngay</button>
+      `;
+      openModal('Thông tin Tài khoản PHS GROUP', body, foot);
+      return;
+    }
     const body = `
       <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:#111827;color:#fff;margin-bottom:14px">
         <img src="./icon-192.png" alt="PHS" style="width:42px;height:42px;border-radius:9px">
         <div>
-          <div style="font-weight:800;font-size:15px"><span style="color:#ef4444">PHS</span> GROUP · Đăng nhập phân quyền</div>
+          <div style="font-weight:800;font-size:15px"><span style="color:#ef4444">PHS</span> GROUP · Đăng nhập nội bộ</div>
           <div style="font-size:12px;color:#d1d5db">Đang dùng: <b>${esc(s.name)}</b> (${esc(s.username)} · ${s.role.toUpperCase()})</div>
         </div>
       </div>
       <form id="loginSwitchForm" class="form-grid" onsubmit="submitAccountLogin(event)">
         <div class="form-group full">
           <label class="form-label">Tên đăng nhập <span class="req">*</span></label>
-          <input class="form-control" name="username" required placeholder="VD: admin, nhanvien1, koc_halinh...">
+          <input class="form-control" name="username" required placeholder="VD: admin, quanly1, nhanvien1...">
         </div>
         <div class="form-group full">
           <label class="form-label">Mã PIN / Mật khẩu <span class="req">*</span></label>
-          <input type="password" class="form-control" name="pin" required placeholder="Mặc định Admin: 1234">
+          <input type="password" class="form-control" name="pin" required placeholder="Nhập mã PIN...">
         </div>
       </form>
       <div style="font-size:12px;color:var(--text-3);margin-top:10px;line-height:1.5">
-        • <b>Admin:</b> Xem toàn bộ, xóa dữ liệu, cài đặt &amp; cấp tài khoản (mặc định <code>admin</code> / <code>1234</code>).<br>
-        • <b>Nhân sự:</b> Chỉ xem &amp; thao tác KOC / đơn mẫu được phân công cho mình.<br>
-        • <b>KOC:</b> Mở riêng <b>Cổng KOC PHS GROUP</b> để lấy Link TAP, xem vận đơn, nộp video &amp; xem kịch bản AI.
+        • <b>Admin:</b> Toàn quyền quản lý, duyệt user, cài đặt &amp; xóa dữ liệu.<br>
+        • <b>Quản lý:</b> Quản lý KOC/đơn mẫu/hợp đồng của Team mình &amp; Xuất Excel.<br>
+        • <b>Nhân viên:</b> Chỉ xem KOC được giao, dùng chung Tìm SP &amp; Kho TAP.
       </div>
     `;
     const foot = `
       <button type="button" class="btn btn-danger" style="margin-right:auto" onclick="logoutCurrentSession()">Đăng xuất</button>
-      <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+      <button type="button" class="btn" onclick="closeModal();window.PHS_SB && window.PHS_SB.openSupabaseConfigModal()">⚡ Kết nối Supabase</button>
       <button type="submit" form="loginSwitchForm" class="btn btn-primary">Đăng nhập</button>
     `;
     openModal('Đăng nhập tài khoản PHS GROUP', body, foot);
@@ -12609,12 +12658,17 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   /* --- Admin Accounts Management Section (inside Staff tab) --- */
   function renderAccountsAdminSection() {
     if (!isAdminSession()) return '';
+    const sbPanel = (window.PHS_SB && typeof window.PHS_SB.renderAdminSupabasePanel === 'function')
+      ? window.PHS_SB.renderAdminSupabasePanel() : '';
+    if (window.PHS_SB && window.PHS_SB.isConfigured()) {
+      return sbPanel;
+    }
     const accs = Array.isArray(db.accounts) ? db.accounts : defaultAdminAccount();
     const reqLogin = Boolean(db.settings && db.settings.requireLogin);
-    return `
+    return sbPanel + `
       <div class="card" style="margin-top:16px">
         <div class="card-header">
-          <h3 class="card-title">${ico('users', 16)} Quản lý Tài khoản &amp; Phân quyền (Admin / Nhân sự / KOC)</h3>
+          <h3 class="card-title">${ico('users', 16)} Quản lý Tài khoản Nội bộ (Admin / Quản lý / Nhân viên)</h3>
           <button class="btn btn-sm btn-primary" onclick="openAccountCreateModal()">${ico('plus', 14)} Cấp tài khoản mới</button>
         </div>
         <div style="padding:12px 16px;border-bottom:1px solid var(--border);background:var(--surface-2);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -12671,10 +12725,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
           <input class="form-control" name="pin" required value="${esc(a ? a.pin : '1234')}" placeholder="VD: 123456">
         </div>
         <div class="form-group">
-          <label class="form-label">Vai trò phân quyền</label>
+          <label class="form-label">Vai trò phân quyền (3 cấp nội bộ)</label>
           <select class="form-control" name="role">
-            <option value="staff" ${!a || a.role === 'staff' ? 'selected' : ''}>Nhân sự (chỉ thấy KOC &amp; đơn của mình)</option>
-            <option value="koc" ${a && a.role === 'koc' ? 'selected' : ''}>KOC (mở Cổng KOC riêng)</option>
+            <option value="staff" ${!a || a.role === 'staff' ? 'selected' : ''}>Nhân viên (chỉ thấy KOC &amp; đơn của mình)</option>
+            <option value="manager" ${a && a.role === 'manager' ? 'selected' : ''}>Quản lý (điều phối Team mình, không xóa cứng)</option>
             <option value="admin" ${a && a.role === 'admin' ? 'selected' : ''}>Admin (toàn quyền)</option>
           </select>
         </div>
@@ -13755,6 +13809,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   }
 
   window.exportExcelReport = function(reportType) {
+    if (!isManagerOrAdminSession()) {
+      showToast('🛡️ Chống rò rỉ dữ liệu: Chỉ tài khoản Admin và Quản lý mới có quyền Xuất Excel hàng loạt.', 'danger');
+      return;
+    }
     const per = excelReportState.period || 'all';
     const refDay = excelReportState.day || todayStr();
     const refMonth = excelReportState.month || todayStr().slice(0, 7);
@@ -14168,6 +14226,7 @@ Trả về DUY NHẤT JSON hợp lệ (không markdown, không giải thích th�
   window.addEventListener('pagehide', flushCloudSyncKeepalive);
 
   setInterval(function() {
+    if (window.PHS_SB && window.PHS_SB.isConfigured()) return;
     if (document.visibilityState === 'visible' && isCloudSyncReady()) {
       if (syncState.dirty) cloudSyncPush(false, false);
       else cloudSyncPull(false, false);
@@ -14175,13 +14234,24 @@ Trả về DUY NHẤT JSON hợp lệ (không markdown, không giải thích th�
   }, 12000);
 
   /* =========================================================================
-     16. BOOTSTRAP
+     16. BOOTSTRAP & SUPABASE STAGE 1 BRIDGE
      ========================================================================= */
+  window.db = db;
+  window.saveDB = saveDB;
+  window.renderApp = renderApp;
+  window.showToast = showToast;
+  window.openModal = openModal;
+  window.closeModal = closeModal;
+
   applyTheme();
   handleMagicSyncHash();
   renderApp();
   fetchTrendsFeed(false);
-  if (isCloudSyncReady()) cloudSyncPull(false);
+  if (window.PHS_SB && window.PHS_SB.isConfigured()) {
+    window.PHS_SB.init();
+  } else if (isCloudSyncReady()) {
+    cloudSyncPull(false);
+  }
 })();
 </script>
 </body>
