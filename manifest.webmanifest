@@ -1,13 +1,13 @@
 {
-  "name": "KOC Affiliate Hub — Quản lý Mẫu & Tiến độ KOC",
-  "short_name": "KOC Hub",
-  "description": "Quản lý mẫu sản phẩm, tiến độ video KOC Affiliate, nhắc nhở đôn đốc và cập nhật xu hướng TikTok",
+  "name": "PHS GROUP — KOC Affiliate Hub",
+  "short_name": "PHS KOC Hub",
+  "description": "Hệ thống quản lý KOC Affiliate, Link TAP Ưu tiên 1, đơn mẫu, vận đơn, hợp đồng và tăng trưởng GMV của PHS GROUP",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f4f6fb",
-  "theme_color": "#4f46e5",
+  "background_color": "#ffffff",
+  "theme_color": "#111827",
   "icons": [
     {
       "src": "./icon-192.png",
