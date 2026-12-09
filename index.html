@@ -12902,7 +12902,22 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
      v5.0 MODULE B: TIKTOK SHOP OFFICIAL OPEN API (4 NHÓM API + HMAC-SHA256)
      ========================================================================= */
   const TIKTOK_OPENAPI_CFG_KEY = 'phs_tiktok_openapi_cfg_v1';
-  const tiktokApiUi = { testPid: '', testing: false, lastResult: '' };
+  const tiktokApiUi = {
+    testPid: '',
+    keyword: '',
+    category: '',
+    priceMin: '',
+    priceMax: '',
+    commMin: '10',
+    pageSize: 20,
+    orderEndpoint: 'creator', // creator | partner
+    testing: false,
+    modeUsed: '',
+    foundProducts: [],
+    foundOrders: [],
+    lastResult: '',
+    lastError: ''
+  };
 
   function loadTikTokOpenApiCfg() {
     try {
@@ -12943,6 +12958,67 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     return await resp.json();
   }
 
+  function normalizeTikTokApiProducts(rawList, sourceLabel) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList.map(item => {
+      const pid = String(item.id || item.product_id || item.productId || item.sku || '').trim();
+      const priceObj = item.sales_price || item.price || item.original_price || {};
+      const priceNum = typeof priceObj === 'object'
+        ? (Number(priceObj.amount || priceObj.minimum_amount || priceObj.maximum_amount || 0))
+        : (Number(String(priceObj || 0).replace(/[^\d.]/g, '')) || 0);
+      let commPct = Number(item.commission_rate || item.commissionPct || item.openCommPct || 0);
+      if (commPct > 100) commPct = Number((commPct / 100).toFixed(1)); // TikTok basis points (e.g. 1500 = 15%)
+      const img = item.main_image_url || (Array.isArray(item.main_images) && item.main_images[0] && (item.main_images[0].urls && item.main_images[0].urls[0] || item.main_images[0].url)) || item.imageUrl || '';
+      const shopName = (item.shop && item.shop.name) || item.shop_name || item.shopName || 'TikTok Shop';
+      return {
+        sku: pid,
+        name: item.title || item.product_name || item.productName || item.name || ('Sản phẩm ' + pid),
+        shopName,
+        category: (item.category && item.category.name) || item.category_name || item.category || 'TikTok Shop',
+        price: Math.round(priceNum),
+        commissionPct: commPct,
+        imageUrl: img,
+        productUrl: item.detail_link || item.productUrl || (pid ? `https://shop.tiktok.com/view/product/${pid}` : ''),
+        tapLink: item.tapLink || '',
+        tapCommPct: item.tapCommPct || '',
+        salesSignal: item.units_sold ? `${fmtNum(item.units_sold)} đã bán` : (item.salesSignal || item.note || ''),
+        source: sourceLabel || 'TikTok Shop API'
+      };
+    }).filter(x => x.sku || x.name);
+  }
+
+  function normalizeTikTokApiOrders(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList.map(o => {
+      const stRaw = String(o.status || o.order_status || '').toUpperCase();
+      let status = 'new';
+      if (/SETTLED|COMPLETED|PAID/.test(stRaw)) status = 'settled';
+      else if (/REFUND|RETURN/.test(stRaw)) status = 'refunded';
+      else if (/CANCEL/.test(stRaw)) status = 'cancelled';
+      const skus = Array.isArray(o.skus) ? o.skus : [];
+      const firstSku = skus[0] || {};
+      const gmv = Number((firstSku.price && firstSku.price.amount) || o.payment_amount || o.gmv || 0);
+      const comm = Number((firstSku.actual_commission_base && firstSku.actual_commission_base.amount) || (firstSku.estimated_commission && firstSku.estimated_commission.amount) || o.commission || 0);
+      const created = o.create_time ? new Date(Number(o.create_time) * (String(o.create_time).length <= 10 ? 1000 : 1)).toISOString().slice(0, 10) : todayStr();
+      return {
+        orderId: String(o.id || o.order_id || uid('tt')),
+        createdAt: created,
+        productId: String(firstSku.product_id || o.product_id || ''),
+        productName: firstSku.product_name || o.product_name || 'Sản phẩm TikTok Shop',
+        shopName: firstSku.shop_name || o.shop_name || 'TikTok Shop',
+        creatorHandle: o.creator_username ? ('@' + String(o.creator_username).replace(/^@/, '')) : '',
+        status,
+        qty: Number(firstSku.quantity || o.quantity || 1),
+        gmv: Math.round(gmv),
+        commission: Math.round(comm)
+      };
+    });
+  }
+
+  window.setTikTokApiField = function(key, val) {
+    tiktokApiUi[key] = val;
+  };
+
   window.saveTikTokOpenApiCfg = function(e) {
     e.preventDefault();
     const f = e.target;
@@ -12958,39 +13034,259 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     showToast('Đã lưu cấu hình TikTok Shop Open API cục bộ trên máy này (không công khai lên GitHub)!', 'success');
   };
 
+  window.runOpenCollabSearch = async function(e) {
+    if (e) e.preventDefault();
+    const form = e && e.target ? e.target : null;
+    if (form) {
+      tiktokApiUi.keyword = (form.keyword?.value || '').trim();
+      tiktokApiUi.category = (form.category?.value || '').trim();
+      tiktokApiUi.priceMin = (form.priceMin?.value || '').trim();
+      tiktokApiUi.priceMax = (form.priceMax?.value || '').trim();
+      tiktokApiUi.commMin = (form.commMin?.value || '').trim();
+      tiktokApiUi.pageSize = Number(form.pageSize?.value) || 20;
+    }
+
+    const kw = tiktokApiUi.keyword;
+    const cat = tiktokApiUi.category;
+    const pMin = Number(tiktokApiUi.priceMin) || 0;
+    const pMax = Number(tiktokApiUi.priceMax) || 0;
+    const cMin = Number(tiktokApiUi.commMin) || 0;
+
+    tiktokApiUi.testing = true;
+    tiktokApiUi.lastError = '';
+    tiktokApiUi.foundProducts = [];
+    renderApp();
+
+    try {
+      if (isTikTokOpenApiConfigured()) {
+        // Live Official TikTok Shop Affiliate Product Marketplace API
+        const body = {};
+        if (kw) body.title_keywords = kw.split(/\s+/).filter(Boolean);
+        if (pMin || pMax) {
+          body.sales_price_range = {};
+          if (pMin) body.sales_price_range.ge = String(pMin);
+          if (pMax) body.sales_price_range.le = String(pMax);
+        }
+        if (cMin) body.commission_rate_range = { ge: Math.round(cMin * 100) };
+        const res = await callTikTokOpenApi('/affiliate_creator/202405/open_collaboration/products/search', 'POST', { page_size: tiktokApiUi.pageSize }, body);
+        tiktokApiUi.lastResult = JSON.stringify(res, null, 2).slice(0, 2200);
+        const rawList = (res && res.result && res.result.data && (res.result.data.products || res.result.data.items)) || [];
+        tiktokApiUi.foundProducts = normalizeTikTokApiProducts(rawList, 'TikTok Open Collaboration API');
+        tiktokApiUi.modeUsed = 'TikTok Shop Open API (Live)';
+        if (!res || !res.ok) tiktokApiUi.lastError = 'TikTok API phản hồi: ' + ((res && res.result && res.result.message) || (res && res.error) || 'Kiểm tra lại App Key / Token / Scope.');
+        else showToast(`Tìm thấy ${tiktokApiUi.foundProducts.length} sản phẩm Open Collaboration trực tiếp từ TikTok Open API!`, 'success');
+      } else {
+        // Hybrid live mode: search Kho Link TAP (31,195 links) + Partner Center B1-B2 + Kho SP using exact same filters!
+        let combined = [];
+        if (isCloudSyncReady() && typeof callTapApi === 'function') {
+          try {
+            const tapRes = await callTapApi({ action: 'tap_search', q: kw || cat || '', minComm: cMin || 0, limit: tiktokApiUi.pageSize });
+            if (tapRes && tapRes.ok && Array.isArray(tapRes.items)) {
+              combined = combined.concat(tapRes.items.map(it => ({
+                sku: String(it.productId || '').trim(),
+                name: it.productName || '',
+                shopName: it.shopName || 'TikTok Shop',
+                category: it.campaign || cat || 'Kho Link TAP',
+                price: Number(it.price) || 0,
+                commissionPct: Number(it.tapCommPct || it.openCommPct || 0),
+                imageUrl: it.imageUrl || '',
+                productUrl: it.productId ? `https://shop.tiktok.com/view/product/${it.productId}` : '',
+                tapLink: it.tapLink || '',
+                tapCommPct: it.tapCommPct || '',
+                salesSignal: `Link TAP Ưu tiên 1${it.adsCommPct ? ' · Ads ' + it.adsCommPct + '%' : ''}${it.note ? ' · ' + it.note : ''}`,
+                source: 'Kho 31.195 Link TAP (Live)'
+              })));
+            }
+          } catch (_) {}
+        }
+        const localTrends = (typeof getAllTrendItems === 'function' ? getAllTrendItems() : []).concat(db.customTrends || []);
+        localTrends.forEach(t => {
+          combined.push({
+            sku: String(t.sku || '').trim(),
+            name: t.name || '',
+            shopName: t.shopName || 'TikTok Shop',
+            category: t.category || 'Partner Center',
+            price: Number(t.price) || 0,
+            commissionPct: Number(t.commissionPct || 0),
+            imageUrl: t.imageUrl || '',
+            productUrl: t.productUrl || (t.sku ? `https://shop.tiktok.com/view/product/${t.sku}` : ''),
+            tapLink: t.tapLink || '',
+            tapCommPct: t.tapCommPct || '',
+            salesSignal: t.salesSignal || '',
+            source: 'Partner Center B1–B2'
+          });
+        });
+
+        const seen = new Set();
+        const filtered = combined.filter(x => {
+          const k = x.sku || x.name.toLowerCase();
+          if (!k || seen.has(k)) return false;
+          if (kw && !`${x.name} ${x.sku} ${x.shopName} ${x.category}`.toLowerCase().includes(kw.toLowerCase())) return false;
+          if (cat && !`${x.category} ${x.name}`.toLowerCase().includes(cat.toLowerCase())) return false;
+          if (pMin && x.price > 0 && x.price < pMin) return false;
+          if (pMax && x.price > 0 && x.price > pMax) return false;
+          if (cMin && x.commissionPct < cMin) return false;
+          seen.add(k);
+          return true;
+        }).slice(0, tiktokApiUi.pageSize);
+
+        tiktokApiUi.foundProducts = filtered;
+        tiktokApiUi.modeUsed = 'Chế độ Hybrid (Kho 31.195 Link TAP + Partner Center — tự chuyển sang Open API khi nhập App Key)';
+        showToast(`Lọc được ${filtered.length} sản phẩm đạt chuẩn (HH ≥ ${cMin}%) sẵn sàng đồng bộ về Website!`, 'success');
+      }
+    } catch (err) {
+      tiktokApiUi.lastError = 'Lỗi truy vấn: ' + String(err.message || err);
+      showToast(tiktokApiUi.lastError, 'danger');
+    } finally {
+      tiktokApiUi.testing = false;
+      renderApp();
+    }
+  };
+
+  window.saveSingleApiProductToCatalog = function(idx) {
+    const it = tiktokApiUi.foundProducts[idx];
+    if (!it) return;
+    const now = new Date().toISOString();
+    const exist = db.products.find(p => it.sku && String(p.sku || '').trim() === it.sku);
+    if (exist) {
+      exist.name = it.name || exist.name;
+      exist.shopName = it.shopName || exist.shopName;
+      if (it.price) exist.price = it.price;
+      if (it.imageUrl) exist.imageUrl = it.imageUrl;
+      if (it.tapLink) exist.tapLink = it.tapLink;
+      if (it.tapCommPct) exist.tapCommPct = it.tapCommPct;
+      exist.updatedAt = now;
+    } else {
+      db.products.unshift({
+        id: uid('pr'),
+        sku: it.sku || ('SP-' + Date.now().toString().slice(-6)),
+        name: it.name,
+        shopName: it.shopName,
+        category: it.category || 'TikTok Shop',
+        price: it.price || 0,
+        stock: 10,
+        unit: 'SP',
+        productUrl: it.productUrl,
+        imageUrl: it.imageUrl,
+        tapLink: it.tapLink || '',
+        tapCommPct: it.tapCommPct || '',
+        active: true,
+        note: `Shop: ${it.shopName} · HH ${it.commissionPct}%${it.salesSignal ? ' · ' + it.salesSignal : ''}`,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+    recordAuditEntry(`Đồng bộ 1 SP TikTok (${it.sku}) vào Kho SP`);
+    saveDB();
+    renderApp();
+    showToast(`Đã đồng bộ "${it.name}" vào Kho sản phẩm!`, 'success');
+  };
+
+  window.syncApiSearchResultsToCatalog = function() {
+    const list = tiktokApiUi.foundProducts || [];
+    if (!list.length) { showToast('Chưa có sản phẩm nào trong kết quả tìm kiếm để đồng bộ.', 'warning'); return; }
+    const now = new Date().toISOString();
+    let added = 0, updated = 0;
+    list.forEach(it => {
+      const exist = db.products.find(p => it.sku && String(p.sku || '').trim() === it.sku);
+      if (exist) {
+        if (it.imageUrl && !exist.imageUrl) exist.imageUrl = it.imageUrl;
+        if (it.tapLink) exist.tapLink = it.tapLink;
+        if (it.tapCommPct) exist.tapCommPct = it.tapCommPct;
+        if (it.price && !exist.price) exist.price = it.price;
+        exist.updatedAt = now;
+        updated++;
+      } else {
+        db.products.unshift({
+          id: uid('pr'),
+          sku: it.sku || ('SP-' + Math.random().toString(36).slice(2, 8).toUpperCase()),
+          name: it.name,
+          shopName: it.shopName,
+          category: it.category || 'TikTok Shop',
+          price: it.price || 0,
+          stock: 10,
+          unit: 'SP',
+          productUrl: it.productUrl,
+          imageUrl: it.imageUrl,
+          tapLink: it.tapLink || '',
+          tapCommPct: it.tapCommPct || '',
+          active: true,
+          note: `Shop: ${it.shopName} · HH ${it.commissionPct}% · ${it.source}${it.salesSignal ? ' · ' + it.salesSignal : ''}`,
+          createdAt: now,
+          updatedAt: now
+        });
+        added++;
+      }
+    });
+    recordAuditEntry(`Đồng bộ hàng loạt từ TikTok API/TAP: +${added} SP mới, cập nhật ${updated} SP`);
+    saveDB();
+    renderApp();
+    showToast(`✓ Đã đồng bộ lên Website: +${added} SP mới, cập nhật ${updated} SP (tự đẩy 2 chiều lên Cloud)!`, 'success');
+  };
+
+  window.syncApiOrdersToWebsite = function() {
+    const list = tiktokApiUi.foundOrders || [];
+    if (!list.length) { showToast('Chưa có đơn hàng nào để đồng bộ.', 'warning'); return; }
+    if (!Array.isArray(db.affiliateOrders)) db.affiliateOrders = [];
+    const now = new Date().toISOString();
+    let added = 0, updated = 0;
+    list.forEach(o => {
+      const hit = db.affiliateOrders.find(x => x.orderId === o.orderId);
+      if (hit) { Object.assign(hit, o, { updatedAt: now }); updated++; }
+      else { db.affiliateOrders.unshift(Object.assign({ id: 'ord_' + o.orderId.replace(/[^a-zA-Z0-9]/g, ''), updatedAt: now }, o)); added++; }
+    });
+    recordAuditEntry(`Đồng bộ Đơn Affiliate từ TikTok API: +${added} đơn mới, cập nhật ${updated} đơn`);
+    saveDB();
+    renderApp();
+    showToast(`✓ Đã đồng bộ ${added} đơn mới & cập nhật ${updated} đơn vào tab Đơn Affiliate!`, 'success');
+  };
+
   window.testTikTokOpenApiEndpoint = async function(groupKey) {
     const pid = (document.getElementById('apiTestPidInput')?.value || '').trim();
     tiktokApiUi.testPid = pid;
+    if (groupKey === 'marketplace') {
+      tiktokApiUi.keyword = pid || tiktokApiUi.keyword;
+      return window.runOpenCollabSearch();
+    }
     if (!isTikTokOpenApiConfigured()) {
-      if (pid) {
+      if (groupKey === 'product' && pid) {
         prodLookupState.query = pid;
         setView('products');
         lookupProductByCode();
         return;
       }
-      showToast('Hãy nhập App Key, App Secret & Access Token TikTok Shop Open API trước (hoặc nhập Mã SP để tra ngay qua Kho 31.195 Link TAP).', 'warning');
+      showToast('Hãy nhập App Key, App Secret & Access Token TikTok Shop Open API để gọi trực tiếp endpoint này (hoặc dùng bộ lọc Open Collaboration bên dưới ngay).', 'warning');
       return;
     }
     tiktokApiUi.testing = true;
     tiktokApiUi.lastResult = '';
+    tiktokApiUi.lastError = '';
     renderApp();
     try {
       let res;
-      if (groupKey === 'marketplace') {
-        res = await callTikTokOpenApi('/affiliate_creator/202405/products/search', 'POST', { page_size: 20 }, { title_keyword: pid || 'mỹ phẩm' });
-      } else if (groupKey === 'product') {
+      if (groupKey === 'product') {
         if (!pid) throw new Error('Hãy nhập Mã sản phẩm (Product ID) để gọi Product API.');
         res = await callTikTokOpenApi('/product/202309/products/' + pid, 'GET', {});
+        if (res && res.ok && res.result && res.result.data) {
+          tiktokApiUi.foundProducts = normalizeTikTokApiProducts([res.result.data], 'TikTok Product API');
+        }
       } else if (groupKey === 'creator') {
-        res = await callTikTokOpenApi('/affiliate_creator/202405/showcases/products', 'GET', { page_size: 20 });
+        res = await callTikTokOpenApi('/affiliate_creator/202405/showcases/products', 'GET', { page_size: tiktokApiUi.pageSize });
+        const rawList = (res && res.result && res.result.data && (res.result.data.products || res.result.data.items)) || [];
+        tiktokApiUi.foundProducts = normalizeTikTokApiProducts(rawList, 'TikTok Creator Showcase API');
       } else if (groupKey === 'order') {
-        res = await callTikTokOpenApi('/affiliate_partner/202405/orders/search', 'POST', { page_size: 20 }, {});
+        const ordPath = tiktokApiUi.orderEndpoint === 'partner'
+          ? '/affiliate_partner/202405/orders/search'
+          : '/affiliate_creator/202410/orders/search';
+        res = await callTikTokOpenApi(ordPath, 'POST', { page_size: tiktokApiUi.pageSize }, {});
+        const rawOrds = (res && res.result && res.result.data && (res.result.data.orders || res.result.data.items)) || [];
+        tiktokApiUi.foundOrders = normalizeTikTokApiOrders(rawOrds);
       }
       tiktokApiUi.lastResult = JSON.stringify(res, null, 2).slice(0, 2200);
-      showToast(res && res.ok ? 'Gọi TikTok Shop Open API thành công!' : ('API trả về lỗi: ' + (res && res.error || res && res.httpCode)), res && res.ok ? 'success' : 'warning');
+      showToast(res && res.ok ? 'Gọi TikTok Shop Open API thành công!' : ('API trả về lỗi: ' + ((res && res.result && res.result.message) || (res && res.error) || (res && res.httpCode))), res && res.ok ? 'success' : 'warning');
     } catch (err) {
-      tiktokApiUi.lastResult = 'Lỗi: ' + String(err.message || err);
-      showToast(tiktokApiUi.lastResult, 'danger');
+      tiktokApiUi.lastError = 'Lỗi: ' + String(err.message || err);
+      showToast(tiktokApiUi.lastError, 'danger');
     } finally {
       tiktokApiUi.testing = false;
       renderApp();
@@ -13001,39 +13297,139 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     const cfg = loadTikTokOpenApiCfg();
     const ready = isTikTokOpenApiConfigured();
     const groups = [
-      { id: 'marketplace', name: '1. Affiliate Product Marketplace API', path: 'POST /affiliate_creator/202405/products/search', desc: 'Tìm sản phẩm Open Collaboration theo từ khóa, ngành hàng, giá bán & tỷ lệ hoa hồng trong khu vực VN.' },
-      { id: 'product', name: '2. Product API', path: 'GET /product/202309/products/{product_id}', desc: 'Nhập Mã Product ID → trả về ảnh, giá, SKU, tồn kho & trạng thái sản phẩm của Shop đã cấp quyền.' },
-      { id: 'creator', name: '3. Creator API (Showcase)', path: 'GET /affiliate_creator/202405/showcases/products', desc: 'Lấy danh sách sản phẩm trong Showcase & dữ liệu kênh của Creator đã kết nối ủy quyền.' },
-      { id: 'order', name: '4. Affiliate Order API', path: 'POST /affiliate_partner/202405/orders/search', desc: 'Truy vấn tự động đơn hàng Affiliate (Đơn mới · Đã thanh toán · Hoàn · Hủy), GMV & hoa hồng.' }
+      { id: 'marketplace', name: '1. Affiliate Product Marketplace API', path: 'POST /affiliate_creator/202405/open_collaboration/products/search', scope: 'creator.affiliate_collaboration.read', desc: 'Tìm SP Open Collaboration theo từ khóa, ngành hàng, khoảng giá & tỷ lệ hoa hồng → đồng bộ thẳng vào Website.' },
+      { id: 'product', name: '2. Product API', path: 'GET /product/202309/products/{product_id}', scope: 'product.read (shop_cipher)', desc: 'Nhập Mã Product ID / SKU → trả về ảnh, giá bán, tồn kho, biến thể & trạng thái SP của Shop đã cấp quyền.' },
+      { id: 'creator', name: '3. Creator API (Showcase)', path: 'GET /affiliate_creator/202405/showcases/products', scope: 'creator.showcase.read', desc: 'Lấy danh sách sản phẩm trong Showcase của Creator đã kết nối ủy quyền → gắn trực tiếp vào hồ sơ KOC.' },
+      { id: 'order', name: '4. Affiliate Order API', path: 'POST /affiliate_creator/202410/orders/search', scope: 'creator.affiliate_collaboration.read', desc: 'Truy vấn đơn hàng Affiliate (Đơn mới · Đã thanh toán · Hoàn · Hủy), GMV & hoa hồng thực nhận.' }
     ];
 
     return `
       <div class="trend-banner" style="background:linear-gradient(135deg,#111827,#1f2937);color:#fff;border-color:#dc2626">
         <div style="flex:1;min-width:250px">
           <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:5px">
-            <span class="badge" style="background:#dc2626;color:#fff">🔌 CỔNG TÍCH HỢP TIKTOK SHOP OPEN API (CHÍNH THỨC)</span>
-            <span class="badge" style="background:${ready ? '#059669' : '#d97706'};color:#fff">${ready ? '✓ Đã cấu hình App Key' : 'Đang chạy chế độ Link TAP + Partner Center'}</span>
+            <span class="badge" style="background:#dc2626;color:#fff">🔌 CỔNG ĐỒNG BỘ 4 NHÓM TIKTOK SHOP OPEN API</span>
+            <span class="badge" style="background:${ready ? '#059669' : '#d97706'};color:#fff">${ready ? '✓ Chế độ Live Open API (HMAC-SHA256)' : 'Chế độ Hybrid (Link TAP 31.195 + Partner Center)'}</span>
           </div>
           <div style="font-size:12.5px;color:#e5e7eb;line-height:1.5">
-            Hỗ trợ ký chữ ký <b>HMAC-SHA256</b> chuẩn TikTok Shop Partner Portal qua <b>Google Apps Script v6</b>. Khi chưa có App Key Open API, tính năng <b>Tra mã SP theo Product ID / SKU</b> vẫn hoạt động tức thì trên <b>Kho 31.195 Link TAP + Kho SP Partner Center</b>.
+            1. Tìm &amp; lọc sản phẩm <b>Open Collaboration</b> (Từ khóa · Ngành hàng · Giá · Hoa hồng %) → <b>Đồng bộ 1-click lên Website</b>.<br>
+            2. Nhập <b>Mã sản phẩm (Product ID / SKU)</b> → tự hiển thị Ảnh, Shop, Giá, Hoa hồng, Link TAP &amp; đồng bộ Đơn Affiliate.
           </div>
         </div>
-        <button class="btn btn-sm btn-success" onclick="setView('products')">${ico('search', 14)} Tra cứu Mã SP ngay</button>
+        <button class="btn btn-sm btn-success" onclick="setView('products')">${ico('search', 14)} Kho SP &amp; Tra Mã ID</button>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px">
+      <!-- 4 Official API Groups -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:14px">
         ${groups.map(g => `
           <div class="card" style="padding:13px 15px">
-            <div style="font-weight:800;font-size:13.5px;margin-bottom:4px">${g.name}</div>
-            <div style="font-size:11px;font-family:monospace;color:var(--primary);margin-bottom:6px">${g.path}</div>
+            <div style="font-weight:800;font-size:13.5px;margin-bottom:3px">${g.name}</div>
+            <div style="font-size:11px;font-family:monospace;color:var(--primary);margin-bottom:3px;word-break:break-all">${g.path}</div>
+            <div style="font-size:11px;color:var(--text-3);margin-bottom:6px">Scope: <code>${g.scope}</code></div>
             <div style="font-size:12.5px;color:var(--text-2);line-height:1.45;margin-bottom:10px">${g.desc}</div>
-            <button type="button" class="btn btn-xs ${ready ? 'btn-primary' : ''}" ${tiktokApiUi.testing ? 'disabled' : ''} onclick="testTikTokOpenApiEndpoint('${g.id}')">⚡ Chạy thử ${g.name.split('.')[0]}</button>
+            <button type="button" class="btn btn-xs ${ready || g.id === 'marketplace' ? 'btn-primary' : ''}" ${tiktokApiUi.testing ? 'disabled' : ''} onclick="testTikTokOpenApiEndpoint('${g.id}')">⚡ Chạy ${g.name.split('.')[0]}</button>
           </div>
         `).join('')}
       </div>
 
-      <div class="card" style="padding:16px;margin-bottom:14px">
-        <div style="font-weight:800;font-size:14.5px;margin-bottom:10px">Cấu hình khóa TikTok Shop Partner Portal (Lưu bảo mật riêng trên máy này)</div>
+      <!-- Open Collaboration Product Search & 1-Click Sync to Website -->
+      <div class="card" style="padding:16px;margin-bottom:14px;border-color:var(--primary-border)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <div style="font-weight:800;font-size:14.5px">🛍️ 1. Tìm &amp; Đồng bộ Sản phẩm Open Collaboration lên Website</div>
+            <div style="font-size:12px;color:var(--text-3)">Lọc theo Từ khóa, Ngành hàng, Giá bán &amp; Hoa hồng % — hoạt động ngay cả khi chưa nhập App Key (qua Kho 31.195 Link TAP + Partner Center) và tự gọi Open API khi có khóa!</div>
+          </div>
+          ${tiktokApiUi.foundProducts.length ? `<button type="button" class="btn btn-sm btn-success" onclick="syncApiSearchResultsToCatalog()">⚡ Đồng bộ cả ${tiktokApiUi.foundProducts.length} SP vào Kho Website</button>` : ''}
+        </div>
+        <form class="form-grid" onsubmit="runOpenCollabSearch(event)">
+          <div class="form-group">
+            <label class="form-label">Từ khóa sản phẩm / Mã SP</label>
+            <input class="form-control" name="keyword" value="${esc(tiktokApiUi.keyword)}" placeholder="VD: phấn phủ, áo thun, serum, khăn giấy...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ngành hàng</label>
+            <select class="form-control" name="category">
+              <option value="">Tất cả ngành hàng</option>
+              <option value="Mỹ phẩm" ${tiktokApiUi.category === 'Mỹ phẩm' ? 'selected' : ''}>Mỹ phẩm &amp; Chăm sóc da</option>
+              <option value="Thời trang" ${tiktokApiUi.category === 'Thời trang' ? 'selected' : ''}>Thời trang &amp; Phụ kiện</option>
+              <option value="Gia dụng" ${tiktokApiUi.category === 'Gia dụng' ? 'selected' : ''}>Gia dụng thông minh &amp; Đời sống</option>
+              <option value="Thực phẩm" ${tiktokApiUi.category === 'Thực phẩm' ? 'selected' : ''}>Thực phẩm &amp; Sức khỏe</option>
+              <option value="Mẹ & Bé" ${tiktokApiUi.category === 'Mẹ & Bé' ? 'selected' : ''}>Mẹ &amp; Bé</option>
+              <option value="Công nghệ" ${tiktokApiUi.category === 'Công nghệ' ? 'selected' : ''}>Công nghệ &amp; Phụ kiện</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Khoảng giá bán (VNĐ)</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <input type="number" min="0" class="form-control num" name="priceMin" value="${esc(tiktokApiUi.priceMin)}" placeholder="Từ (VD: 50000)">
+              <input type="number" min="0" class="form-control num" name="priceMax" value="${esc(tiktokApiUi.priceMax)}" placeholder="Đến (VD: 500000)">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hoa hồng tối thiểu (%) &amp; Số lượng</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <input type="number" min="0" max="100" step="1" class="form-control num" name="commMin" value="${esc(tiktokApiUi.commMin)}" placeholder="≥ 10%">
+              <select class="form-control" name="pageSize">
+                <option value="20" ${tiktokApiUi.pageSize === 20 ? 'selected' : ''}>20 SP / lần</option>
+                <option value="50" ${tiktokApiUi.pageSize === 50 ? 'selected' : ''}>50 SP / lần</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group full" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="submit" class="btn btn-primary" ${tiktokApiUi.testing ? 'disabled' : ''}>${tiktokApiUi.testing ? 'Đang tìm & lọc sản phẩm...' : '🔍 Tìm & Lọc Sản phẩm Open Collaboration'}</button>
+            ${tiktokApiUi.modeUsed ? `<span style="font-size:12px;color:var(--text-3)">Nguồn: <b>${esc(tiktokApiUi.modeUsed)}</b></span>` : ''}
+          </div>
+        </form>
+
+        ${tiktokApiUi.lastError ? `<div style="margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--danger-soft);color:var(--danger);font-size:12.5px">${esc(tiktokApiUi.lastError)}</div>` : ''}
+
+        ${tiktokApiUi.foundProducts.length > 0 ? `
+          <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">
+            ${tiktokApiUi.foundProducts.map((it, idx) => `
+              <div style="display:flex;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2)">
+                ${renderProductThumb(it.imageUrl, it.name, 'prod-thumb-md', safeUrl(it.tapLink) || it.productUrl)}
+                <div style="min-width:0;flex:1">
+                  <div style="font-weight:700;font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(it.name)}</div>
+                  <div style="font-size:11.5px;color:var(--text-3);margin-top:2px">ID: <b>${esc(it.sku || '—')}</b> · ${esc(it.shopName)}</div>
+                  <div style="font-size:12.5px;margin-top:3px" class="num">
+                    <b>${fmtMoney(it.price)}</b> · <span style="color:var(--success);font-weight:700">HH ${esc(it.commissionPct)}%</span>
+                    ${it.tapLink ? ' · <span class="badge badge-success" style="font-size:10px;padding:1px 5px">UT1 TAP</span>' : ''}
+                  </div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
+                    <button type="button" class="btn btn-xs btn-primary" onclick="saveSingleApiProductToCatalog(${idx})">+ Lưu Kho SP</button>
+                    ${safeUrl(it.tapLink) ? `<button type="button" class="btn btn-xs btn-success" onclick="copyTextQuick('${esc(safeUrl(it.tapLink))}','Đã copy Link TAP!')">Copy TAP</button>` : ''}
+                    ${safeUrl(it.productUrl) ? `<a href="${esc(safeUrl(it.productUrl))}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">TikTok ${ico('external', 10)}</a>` : ''}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+
+      ${tiktokApiUi.foundOrders.length > 0 ? `
+        <div class="card" style="padding:14px 16px;margin-bottom:14px;border-color:var(--success-border);background:var(--success-soft)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="color:var(--success)">✓ Đã kéo về ${tiktokApiUi.foundOrders.length} Đơn hàng Affiliate từ TikTok Open API!</b>
+            <button type="button" class="btn btn-sm btn-success" onclick="syncApiOrdersToWebsite()">⚡ Đồng bộ cả ${tiktokApiUi.foundOrders.length} đơn vào Tab Đơn Affiliate</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- Quick Product ID Lookup & Order/Showcase API Test -->
+      <div class="card" style="padding:14px 16px;margin-bottom:14px">
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">🔎 2. Tra nhanh theo Mã sản phẩm (Product ID / SKU) · Kéo Showcase &amp; Đơn Affiliate</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="form-control num" id="apiTestPidInput" style="flex:1;min-width:220px" value="${esc(tiktokApiUi.testPid)}" placeholder="Nhập 19 số Product ID (VD: 1730045691084245710)...">
+          <button type="button" class="btn btn-sm btn-primary" onclick="testTikTokOpenApiEndpoint('product')">Tra Product API / Link TAP</button>
+          <button type="button" class="btn btn-sm" onclick="testTikTokOpenApiEndpoint('creator')">Kéo Creator Showcase</button>
+          <button type="button" class="btn btn-sm btn-success" onclick="testTikTokOpenApiEndpoint('order')">Kéo Đơn Affiliate API</button>
+        </div>
+        ${tiktokApiUi.lastResult ? `<pre style="margin-top:10px;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:11.5px;max-height:240px;overflow:auto">${esc(tiktokApiUi.lastResult)}</pre>` : ''}
+      </div>
+
+      <!-- Secure Local API Credentials Form -->
+      <div class="card" style="padding:16px">
+        <div style="font-weight:800;font-size:14.5px;margin-bottom:8px">🔐 3. Cấu hình khóa TikTok Shop Partner Portal (Lưu bảo mật riêng trên thiết bị này)</div>
         <form class="form-grid" onsubmit="saveTikTokOpenApiCfg(event)">
           <div class="form-group">
             <label class="form-label">App Key</label>
@@ -13044,7 +13440,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
             <input type="password" class="form-control" name="appSecret" value="${esc(cfg.appSecret)}" placeholder="App Secret ký HMAC-SHA256">
           </div>
           <div class="form-group">
-            <label class="form-label">Access Token (đã cấp quyền)</label>
+            <label class="form-label">Access Token (đã ủy quyền OAuth)</label>
             <input type="password" class="form-control" name="accessToken" value="${esc(cfg.accessToken)}" placeholder="TTP_...">
           </div>
           <div class="form-group">
@@ -13052,27 +13448,32 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
             <input class="form-control" name="cipher" value="${esc(cfg.cipher)}" placeholder="TTP_VN_...">
           </div>
           <div class="form-group">
-            <label class="form-label">Khu vực (Market)</label>
-            <select class="form-control" name="region">
-              <option value="VN" ${cfg.region === 'VN' ? 'selected' : ''}>Việt Nam (VN)</option>
-              <option value="TH" ${cfg.region === 'TH' ? 'selected' : ''}>Thái Lan (TH)</option>
-              <option value="MY" ${cfg.region === 'MY' ? 'selected' : ''}>Malaysia (MY)</option>
-            </select>
+            <label class="form-label">Khu vực &amp; Chế độ Order API</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <select class="form-control" name="region">
+                <option value="VN" ${cfg.region === 'VN' ? 'selected' : ''}>Việt Nam (VN)</option>
+                <option value="TH" ${cfg.region === 'TH' ? 'selected' : ''}>Thái Lan (TH)</option>
+                <option value="MY" ${cfg.region === 'MY' ? 'selected' : ''}>Malaysia (MY)</option>
+              </select>
+              <select class="form-control" onchange="setTikTokApiField('orderEndpoint', this.value)">
+                <option value="creator" ${tiktokApiUi.orderEndpoint === 'creator' ? 'selected' : ''}>Creator Order API</option>
+                <option value="partner" ${tiktokApiUi.orderEndpoint === 'partner' ? 'selected' : ''}>Partner MCN Order API</option>
+              </select>
+            </div>
           </div>
           <div class="form-group" style="display:flex;align-items:flex-end">
-            <button type="submit" class="btn btn-primary">💾 Lưu cấu hình API</button>
+            <button type="submit" class="btn btn-primary">💾 Lưu khóa Open API</button>
           </div>
         </form>
-      </div>
 
-      <div class="card" style="padding:14px 16px">
-        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Kiểm tra nhanh bằng Mã sản phẩm (Product ID) hoặc Từ khóa</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <input class="form-control num" id="apiTestPidInput" style="flex:1;min-width:220px" value="${esc(tiktokApiUi.testPid)}" placeholder="Nhập 19 số Product ID (VD: 1730045691084245710) hoặc từ khóa...">
-          <button type="button" class="btn btn-sm btn-primary" onclick="testTikTokOpenApiEndpoint('product')">Tra Product API / Link TAP</button>
-          <button type="button" class="btn btn-sm btn-success" onclick="testTikTokOpenApiEndpoint('marketplace')">Tìm Open Collaboration</button>
-        </div>
-        ${tiktokApiUi.lastResult ? `<pre style="margin-top:10px;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:11.5px;max-height:260px;overflow:auto">${esc(tiktokApiUi.lastResult)}</pre>` : ''}
+        <details style="margin-top:12px;padding:10px 12px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px">
+          <summary style="cursor:pointer;font-weight:700;color:var(--text)">📖 Hướng dẫn 3 bước lấy App Key, App Secret &amp; Access Token từ TikTok Shop Partner Center</summary>
+          <div style="margin-top:8px;line-height:1.6;color:var(--text-2)">
+            1. Mở <a href="https://partner.tiktokshop.com/" target="_blank" rel="noopener noreferrer"><b>TikTok Shop Partner Center</b></a> → mục <b>App &amp; Service</b> → tạo App (chọn loại <b>Affiliate / Creator / Partner App</b>, thị trường <b>Vietnam</b>) để lấy <code>App Key</code> và <code>App Secret</code>.<br>
+            2. Trong phần <b>API Permissions (Scopes)</b>, bật: <code>creator.affiliate_collaboration.read</code>, <code>creator.showcase.read</code>, <code>product.read</code>.<br>
+            3. Mở link ủy quyền OAuth của App để tài khoản Creator/Shop xác nhận → nhận <code>Access Token</code> dán vào ô trên và bấm <b>Lưu khóa Open API</b>. Toàn bộ chữ ký <code>HMAC-SHA256</code> được Google Apps Script v6 tự ký an toàn!
+          </div>
+        </details>
       </div>
     `;
   }
