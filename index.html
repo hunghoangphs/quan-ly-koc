@@ -2034,6 +2034,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           pilotViewsTarget: 300,
           pilotOrdersTarget: 20,
           pilotGmvTarget: 50000000,
+          requireLogin: false,
           reminderTemplate: DEFAULT_TEMPLATE,
           scaleTemplate: DEFAULT_SCALE_TEMPLATE,
           extraSheetUrls: { kocSheet: '', trackingSheet: '', salesSheet: '' },
@@ -2051,6 +2052,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         sampleRequests: Array.isArray(parsed.sampleRequests) ? parsed.sampleRequests : [],
         shops: Array.isArray(parsed.shops) ? parsed.shops : [],
         contracts: Array.isArray(parsed.contracts) ? parsed.contracts : [],
+        feeAgreements: Array.isArray(parsed.feeAgreements) ? parsed.feeAgreements : [],
+        affiliateOrders: Array.isArray(parsed.affiliateOrders) ? parsed.affiliateOrders : [],
         contentStudio: Array.isArray(parsed.contentStudio) ? parsed.contentStudio : [],
         accounts: (Array.isArray(parsed.accounts) && parsed.accounts.length > 0) ? parsed.accounts : defaultAdminAccount(),
         auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : [],
@@ -7014,7 +7017,13 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
         if (res.empty || !res.data) {
           return cloudSyncPush(manual, false);
         }
-        if (forceCloudOverwrite || (remoteAt && (!localAt || remoteAt > localAt))) {
+        const missingCloudCollections = Boolean(
+          res.data && !syncState.dirty && (
+            ((res.data.feeAgreements || []).length > (db.feeAgreements || []).length) ||
+            ((res.data.affiliateOrders || []).length > (db.affiliateOrders || []).length)
+          )
+        );
+        if (forceCloudOverwrite || missingCloudCollections || (remoteAt && (!localAt || remoteAt > localAt))) {
           applyCloudData(res.data, remoteAt, res.device, res.updatedBy);
           syncState.status = 'synced';
           syncState.lastSyncedAt = new Date().toISOString();
