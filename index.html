@@ -1548,7 +1548,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=3"></script>
+<script src="./supabase-bridge.js?v=4"></script>
 <script>
 (function() {
   'use strict';
@@ -3710,6 +3710,475 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     return hay.includes(qNorm);
   }
 
+  window.setKocOwnerFilter = function(mode) {
+    ui.kocOwnerFilter = mode || '';
+    ui.kocPage = 1;
+    renderApp();
+  };
+
+  function getMyIdentityForClaim() {
+    const sess = typeof getActiveSession === 'function' ? getActiveSession() : null;
+    return {
+      ownerId: (sess && sess.provider === 'supabase' && sess.id) ? sess.id : '',
+      staffId: (sess && (sess.staffId || sess.id)) || '',
+      teamId: (sess && sess.teamId) || '',
+      name: (sess && sess.name) || 'Tôi'
+    };
+  }
+
+  function isKocMine(koc) {
+    const me = getMyIdentityForClaim();
+    if (!koc) return false;
+    if (me.ownerId && koc.ownerId && koc.ownerId === me.ownerId) return true;
+    if (me.staffId && koc.staffId && koc.staffId === me.staffId) return true;
+    return false;
+  }
+
+  window.claimKocToMe = function(kocId) {
+    const k = getKocById(kocId);
+    if (!k) return;
+    const me = getMyIdentityForClaim();
+    k.kocGroup = 'care';
+    if (me.ownerId) k.ownerId = me.ownerId;
+    if (me.staffId) k.staffId = me.staffId;
+    if (me.teamId) k.teamId = me.teamId;
+    k.updatedAt = new Date().toISOString();
+    recordAuditEntry(`Nhận KOC ${k.name} (${k.handle}) về nhóm Đang chăm sóc của ${me.name}`);
+    saveDB();
+    renderApp();
+    showToast(`✋ Đã nhận KOC ${k.name} về nhóm "KOC đang chăm sóc" của bạn!`, 'success');
+  };
+
+  function upsertFeeAsCareKoc(f, me) {
+    const rawH = String(f.handle || '').trim();
+    const handle = rawH ? (rawH.startsWith('@') ? rawH : '@' + rawH) : '';
+    const normH = normHandle(handle);
+    const now = new Date().toISOString();
+    let k = (db.kocs || []).find(x => (normH && normHandle(x.handle) === normH) || (f.name && normSearchVi(x.name) === normSearchVi(f.name)));
+    if (k) {
+      k.kocGroup = 'care';
+      if (me.ownerId) k.ownerId = me.ownerId;
+      if (me.staffId) k.staffId = me.staffId;
+      if (me.teamId) k.teamId = me.teamId;
+      if (f.sharePct) k.sharePct = String(f.sharePct);
+      if (f.feeEndDate) k.feeEndDate = f.feeEndDate;
+      if (f.status) k.feeStatus = f.status;
+      if (!k.avatarUrl && f.avatarUrl) k.avatarUrl = f.avatarUrl;
+      if (!k.followers && f.followers) k.followers = f.followers;
+      if (!k.niche && f.category) k.niche = f.category;
+      k.updatedAt = now;
+      return { koc: k, created: false };
+    }
+    const newKoc = {
+      id: uid('koc'),
+      name: f.name || handle || 'KOC Partner',
+      handle,
+      platform: 'TikTok',
+      channelUrl: handle ? `https://www.tiktok.com/${handle}` : '',
+      avatarUrl: f.avatarUrl || '',
+      kocGroup: 'care',
+      ownerId: me.ownerId,
+      staffId: me.staffId,
+      teamId: me.teamId,
+      status: 'active',
+      pilotStage: 'pilot',
+      tier: inferTierLocal(f.followers || '').tier || 'Micro',
+      niche: f.category || 'Đa ngành',
+      followers: f.followers || '',
+      rating: 4,
+      sharePct: String(f.sharePct || ''),
+      feeEndDate: f.feeEndDate || '',
+      feeStatus: f.status || '',
+      tags: f.remarks ? `Partner Share ${f.sharePct || ''}%, ${f.remarks}` : 'Partner Center',
+      note: f.remarks ? `Team Partner: ${f.remarks}` : 'Đồng bộ từ Partner Share %',
+      persona: {},
+      growth: { prevGmv: 0 },
+      topVideos: [],
+      growthHistory: [],
+      createdAt: now,
+      updatedAt: now
+    };
+    db.kocs.unshift(newKoc);
+    return { koc: newKoc, created: true };
+  }
+
+  window.claimFeeAgreementKocToMe = function(feeId) {
+    const f = (db.feeAgreements || []).find(x => x.id === feeId);
+    if (!f) return;
+    const me = getMyIdentityForClaim();
+    const res = upsertFeeAsCareKoc(f, me);
+    recordAuditEntry(`Nhận KOC ${res.koc.name} (${res.koc.handle}) từ Thỏa thuận phí Share % về chăm sóc của ${me.name}`);
+    saveDB();
+    renderApp();
+    showToast(`✋ Đã đưa ${res.koc.name} vào "KOC đang chăm sóc" của bạn (kèm Share ${f.sharePct}%)!`, 'success');
+  };
+
+  window.claimFilteredFeeTeamToMe = function() {
+    const activeTeam = contractFilters.feeTeam || '';
+    const list = (db.feeAgreements || []).filter(f => !activeTeam || extractFeeTeam(f.remarks) === activeTeam);
+    if (!list.length) { showToast('Không có KOC nào trong bộ lọc hiện tại.', 'warning'); return; }
+    if (!confirm(`Nhận toàn bộ ${list.length} KOC ${activeTeam ? 'thuộc ' + activeTeam : '(đang hiển thị)'} vào danh sách "KOC đang chăm sóc" của bạn?`)) return;
+    const me = getMyIdentityForClaim();
+    let created = 0, updated = 0;
+    list.forEach(f => {
+      const r = upsertFeeAsCareKoc(f, me);
+      if (r.created) created++; else updated++;
+    });
+    recordAuditEntry(`Nhận hàng loạt ${list.length} KOC (${activeTeam || 'tất cả'}) từ Partner Share % về chăm sóc của ${me.name}`);
+    saveDB();
+    renderApp();
+    showToast(`✅ Đã nhận ${list.length} KOC về "KOC đang chăm sóc" của bạn (tạo mới ${created}, cập nhật ${updated})!`, 'success');
+  };
+
+  window.openBulkClaimKocsModal = function() {
+    const allKocs = db.kocs || [];
+    const allFees = db.feeAgreements || [];
+    const candidates = [];
+    const seenHandles = new Set();
+
+    allKocs.forEach(k => {
+      const mine = isCareKoc(k) && isKocMine(k);
+      if (mine) return;
+      const nh = normHandle(k.handle);
+      if (nh) seenHandles.add(nh);
+      candidates.push({
+        key: 'koc:' + k.id,
+        name: k.name || k.handle,
+        handle: k.handle || '',
+        sub: `${isCareKoc(k) ? '🌟 Care (chưa gán / người khác)' : '🌐 KOC trong NET'}${k.followers ? ' · ' + k.followers : ''}${k.niche ? ' · ' + k.niche : ''}`,
+        team: extractFeeTeam(k.note || k.tags || ''),
+        avatarUrl: k.avatarUrl || ''
+      });
+    });
+
+    allFees.forEach(f => {
+      const nh = normHandle(f.handle);
+      if (nh && seenHandles.has(nh)) return;
+      if (nh) seenHandles.add(nh);
+      candidates.push({
+        key: 'fee:' + f.id,
+        name: f.name || f.handle,
+        handle: f.handle || '',
+        sub: `🤝 Partner Share ${f.sharePct || 5}% · ${extractFeeTeam(f.remarks)}${f.followers ? ' · ' + f.followers : ''}`,
+        team: extractFeeTeam(f.remarks),
+        avatarUrl: f.avatarUrl || ''
+      });
+    });
+
+    const teams = Array.from(new Set(candidates.map(c => c.team).filter(Boolean))).sort();
+    const body = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <input id="bulkClaimSearch" class="form-control" style="flex:1;min-width:190px" placeholder="🔍 Tìm tên KOC, @handle..." oninput="filterBulkClaimList()">
+        <select id="bulkClaimTeam" class="filter-select" onchange="filterBulkClaimList()">
+          <option value="">Tất cả nguồn / Team (${candidates.length})</option>
+          ${teams.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+        </select>
+        <button type="button" class="btn btn-xs" onclick="toggleAllBulkClaim(true)">Chọn hết đang hiện</button>
+        <button type="button" class="btn btn-xs" onclick="toggleAllBulkClaim(false)">Bỏ chọn</button>
+      </div>
+      <div id="bulkClaimList" style="max-height:380px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:6px">
+        ${candidates.length ? candidates.map(c => `
+          <label class="bulk-claim-row" data-hay="${esc(normSearchVi(c.name + ' ' + c.handle + ' ' + c.sub + ' ' + c.team))}" data-team="${esc(c.team)}"
+            style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;border-bottom:1px solid var(--border)">
+            <input type="checkbox" class="bulk-claim-chk" value="${esc(c.key)}" style="width:17px;height:17px;accent-color:var(--primary)">
+            ${renderKocAvatar({ name: c.name, avatarUrl: c.avatarUrl }, 'avatar-sm')}
+            <div style="min-width:0;flex:1">
+              <div style="font-weight:700;font-size:13px">${esc(c.name)} <span style="font-weight:500;color:var(--text-3)">${esc(c.handle)}</span></div>
+              <div style="font-size:11.5px;color:var(--text-3)">${esc(c.sub)}</div>
+            </div>
+          </label>
+        `).join('') : '<div style="padding:20px;text-align:center;color:var(--text-3)">Tất cả KOC trong hệ thống đã được gán về bạn rồi!</div>'}
+      </div>
+    `;
+    const foot = `
+      <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+      <button type="button" class="btn btn-primary" onclick="submitBulkClaimKocs()">✋ Nhận các KOC đã chọn về mình chăm sóc</button>
+    `;
+    openModal(`✋ Lấy KOC về mình chăm sóc (${candidates.length} KOC khả dụng)`, body, foot, true);
+  };
+
+  window.filterBulkClaimList = function() {
+    const q = normSearchVi((document.getElementById('bulkClaimSearch') || {}).value || '');
+    const tm = (document.getElementById('bulkClaimTeam') || {}).value || '';
+    document.querySelectorAll('#bulkClaimList .bulk-claim-row').forEach(el => {
+      const okQ = !q || (el.dataset.hay || '').includes(q);
+      const okT = !tm || el.dataset.team === tm;
+      el.style.display = (okQ && okT) ? 'flex' : 'none';
+    });
+  };
+
+  window.toggleAllBulkClaim = function(checked) {
+    document.querySelectorAll('#bulkClaimList .bulk-claim-row').forEach(el => {
+      if (el.style.display !== 'none') {
+        const chk = el.querySelector('.bulk-claim-chk');
+        if (chk) chk.checked = checked;
+      }
+    });
+  };
+
+  window.submitBulkClaimKocs = function() {
+    const checked = Array.from(document.querySelectorAll('#bulkClaimList .bulk-claim-chk:checked')).map(el => el.value);
+    if (!checked.length) { showToast('Hãy tích chọn ít nhất 1 KOC để nhận về mình.', 'warning'); return; }
+    const me = getMyIdentityForClaim();
+    let cnt = 0;
+    checked.forEach(key => {
+      if (key.startsWith('koc:')) {
+        const k = getKocById(key.slice(4));
+        if (k) {
+          k.kocGroup = 'care';
+          if (me.ownerId) k.ownerId = me.ownerId;
+          if (me.staffId) k.staffId = me.staffId;
+          if (me.teamId) k.teamId = me.teamId;
+          k.updatedAt = new Date().toISOString();
+          cnt++;
+        }
+      } else if (key.startsWith('fee:')) {
+        const f = (db.feeAgreements || []).find(x => x.id === key.slice(4));
+        if (f) { upsertFeeAsCareKoc(f, me); cnt++; }
+      }
+    });
+    recordAuditEntry(`Nhận hàng loạt ${cnt} KOC về danh sách chăm sóc của ${me.name}`);
+    saveDB();
+    closeModal();
+    ui.kocGroupTab = 'care';
+    ui.kocOwnerFilter = 'mine';
+    renderApp();
+    showToast(`✅ Đã nhận ${cnt} KOC về danh sách "👤 KOC của tôi" và đồng bộ lên Supabase!`, 'success');
+  };
+
+  /* --- ĐỒNG BỘ 100% TỪ TIKTOK SHOP PARTNER CENTER (CSV / EXCEL / COPY-PASTE) --- */
+  window.openPartnerFullSyncModal = function() {
+    const body = `
+      <div style="padding:11px 13px;border-radius:10px;background:var(--primary-soft);border:1px solid var(--primary-border);font-size:12.5px;line-height:1.55;margin-bottom:12px">
+        <b>📥 Đồng bộ toàn bộ 100% KOC, Thỏa thuận phí Share % &amp; La bàn GMV/Live từ TikTok Shop Partner Center:</b><br>
+        • Hỗ trợ tải thẳng file <b>.CSV / .TSV</b> xuất từ Partner Center (<i>Quản lý nhà sáng tạo</i>, <i>Thỏa thuận phí</i>, <i>La bàn dữ liệu PART</i>) <b>HOẶC</b> copy-paste trực tiếp bảng từ Partner Center / Google Sheet.<br>
+        • Hệ thống <b>tự khớp theo @handle</b>, gộp sạch dữ liệu (không trùng lặp) và đẩy ngay lên Supabase cho cả điện thoại &amp; máy tính.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <a href="https://partner.tiktokshop.com/affiliate-cmp/creator" target="_blank" rel="noopener noreferrer" class="btn btn-xs">${ico('external', 12)} 1. Partner Quản lý KOC</a>
+        <a href="https://partner.tiktokshop.com/affiliate-creator/fee-agreement?market=7&tab=all" target="_blank" rel="noopener noreferrer" class="btn btn-xs">${ico('external', 12)} 2. Partner Thỏa thuận phí</a>
+        <a href="https://partner.tiktokshop.com/compass/creator-service/creator" target="_blank" rel="noopener noreferrer" class="btn btn-xs">${ico('external', 12)} 3. PART La bàn dữ liệu</a>
+      </div>
+      <form id="partnerFullSyncForm" class="form-grid" onsubmit="applyPartnerFullSync(event)">
+        <div class="form-group">
+          <label class="form-label">Chọn file .CSV / .TSV từ Partner Center</label>
+          <input type="file" class="form-control" accept=".csv,.tsv,.txt" onchange="loadPartnerSyncFile(event)">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Đưa KOC đồng bộ vào nhóm</label>
+          <select class="form-control" name="targetGroup">
+            <option value="care_mine">🌟 KOC đang chăm sóc (Gán về tôi)</option>
+            <option value="care_all">🌟 KOC đang chăm sóc (Chưa gán)</option>
+            <option value="net">🌐 KOC trong NET</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Hoặc dán trực tiếp dữ liệu bảng từ Partner Center / Excel / Sheet <span class="req">*</span></label>
+          <textarea id="partnerFullSyncText" name="rawData" class="form-control" rows="8" required placeholder="Dán dữ liệu CSV hoặc copy bảng từ TikTok Shop Partner Center (có dòng tiêu đề: Handle/Creator, Name, Followers, GMV, Live GMV, Items Sold, Share %, End Date, Remarks/Team)..."></textarea>
+        </div>
+      </form>
+    `;
+    const foot = `
+      <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+      <button type="submit" form="partnerFullSyncForm" class="btn btn-primary">⚡ Đồng bộ 100% vào Supabase ngay</button>
+    `;
+    openModal('📥 Đồng bộ toàn bộ dữ liệu TikTok Shop Partner Center', body, foot, true);
+  };
+
+  window.loadPartnerSyncFile = function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function() {
+      const ta = document.getElementById('partnerFullSyncText');
+      if (ta) ta.value = String(reader.result || '').replace(/^\uFEFF/, '');
+      showToast(`Đã nạp file "${file.name}" — bấm "Đồng bộ 100% vào Supabase ngay"!`, 'success');
+    };
+    reader.readAsText(file);
+  };
+
+  function splitDelimitedLine(line, sep) {
+    if (sep === '\t') return line.split('\t').map(s => s.trim());
+    const out = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === sep && !inQ) {
+        out.push(cur.trim()); cur = '';
+      } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  function parsePartnerMoney(val) {
+    const s = String(val || '').replace(/[₫đ,\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '');
+    const m = s.match(/([\d.]+)\s*(b|t|ty|m|tr|k)?/i);
+    if (!m) return 0;
+    let n = parseFloat(m[1]) || 0;
+    const u = (m[2] || '').toLowerCase();
+    if (u === 'b' || u === 't' || u === 'ty') n *= 1e9;
+    else if (u === 'm' || u === 'tr') n *= 1e6;
+    else if (u === 'k') n *= 1e3;
+    return Math.round(n);
+  }
+
+  window.applyPartnerFullSync = function(e) {
+    e.preventDefault();
+    const raw = String(e.target.rawData.value || '').trim();
+    const targetGroup = e.target.targetGroup.value || 'care_mine';
+    if (!raw) return;
+
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 1) { showToast('Không có dữ liệu để đồng bộ.', 'warning'); return; }
+
+    const sep = lines[0].includes('\t') ? '\t' : (lines[0].split(';').length > lines[0].split(',').length ? ';' : ',');
+    const firstCols = splitDelimitedLine(lines[0], sep).map(normSearchVi);
+    const hasHeader = firstCols.some(h => /(creator|handle|koc|nha sang tao|gmv|follower|share|team|remark|doanh thu|id kenh)/.test(h));
+    const headers = hasHeader ? firstCols : [];
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+
+    const findCol = (re) => headers.findIndex(h => re.test(h));
+    const idxHandle = findCol(/(handle|username|id kenh|creator id|tiktok id|@)/);
+    const idxName = findCol(/(creator name|ten koc|name|nha sang tao|nickname|kenh)/);
+    const idxFol = findCol(/(follower|nguoi theo doi)/);
+    const idxCat = findCol(/(category|nganh hang|niche)/);
+    const idxGmv = findCol(/^(gmv|total gmv|doanh thu|affiliate gmv)$|gmv/);
+    const idxLive = findCol(/(live gmv|doanh thu live|livestream)/);
+    const idxItems = findCol(/(item|san pham ban|units|sold|so sp)/);
+    const idxShare = findCol(/(share|phi|commission|ty le)/);
+    const idxEnd = findCol(/(end date|het han|expiry|valid until)/);
+    const idxStatus = findCol(/(status|trang thai)/);
+    const idxRemarks = findCol(/(remark|team|ghi chu|note)/);
+
+    const me = getMyIdentityForClaim();
+    const now = new Date().toISOString();
+    let kocNew = 0, kocUpd = 0, feeSynced = 0;
+
+    dataLines.forEach(ln => {
+      const cols = splitDelimitedLine(ln, sep);
+      if (!cols.length) return;
+      let handleRaw = idxHandle >= 0 ? cols[idxHandle] : (cols.find(c => c.startsWith('@')) || cols[0] || '');
+      let nameRaw = idxName >= 0 ? cols[idxName] : (cols[0] || handleRaw);
+      if (!handleRaw && !nameRaw) return;
+      const cleanH = handleRaw ? (handleRaw.startsWith('@') ? handleRaw : '@' + handleRaw.replace(/^https?:\/\/.*tiktok\.com\/@?/i, '').split(/[/?#]/)[0]) : '';
+      const nh = normHandle(cleanH);
+      const fol = idxFol >= 0 ? cols[idxFol] : '';
+      const cat = idxCat >= 0 ? cols[idxCat] : '';
+      const gmv = idxGmv >= 0 ? parsePartnerMoney(cols[idxGmv]) : 0;
+      const liveGmv = idxLive >= 0 ? parsePartnerMoney(cols[idxLive]) : 0;
+      const itemsSold = idxItems >= 0 ? parsePartnerMoney(cols[idxItems]) : 0;
+      const shareStr = idxShare >= 0 ? String(cols[idxShare] || '').replace('%', '').trim() : '';
+      const endDate = idxEnd >= 0 ? String(cols[idxEnd] || '').trim() : '';
+      const status = idxStatus >= 0 ? String(cols[idxStatus] || '').trim() : '';
+      const remarks = idxRemarks >= 0 ? String(cols[idxRemarks] || '').trim() : '';
+
+      let k = (db.kocs || []).find(x => (nh && normHandle(x.handle) === nh) || (nameRaw && normSearchVi(x.name) === normSearchVi(nameRaw)));
+      const grp = targetGroup === 'net' ? 'net' : 'care';
+      if (k) {
+        k.kocGroup = grp;
+        if (targetGroup === 'care_mine') {
+          if (me.ownerId) k.ownerId = me.ownerId;
+          if (me.staffId) k.staffId = me.staffId;
+          if (me.teamId) k.teamId = me.teamId;
+        }
+        if (fol) k.followers = fol;
+        if (cat) k.niche = cat;
+        if (shareStr) k.sharePct = shareStr;
+        if (endDate) k.feeEndDate = endDate;
+        if (status) k.feeStatus = status;
+        if (gmv || liveGmv || itemsSold) {
+          k.partCompass = Object.assign({}, k.partCompass || {}, {
+            gmv: gmv || (k.partCompass && k.partCompass.gmv) || 0,
+            liveGmv: liveGmv || (k.partCompass && k.partCompass.liveGmv) || 0,
+            itemsSold: itemsSold || (k.partCompass && k.partCompass.itemsSold) || 0,
+            updatedAt: now
+          });
+          k.growth = Object.assign({}, k.growth || {}, { prevGmv: gmv || (k.growth && k.growth.prevGmv) || 0, gmv: gmv || 0, liveGmv, itemsSold });
+        }
+        if (remarks) k.note = k.note ? (k.note.includes(remarks) ? k.note : `${k.note} · ${remarks}`) : remarks;
+        k.syncSource = 'TikTok Shop Partner Center';
+        k.lastSyncedAt = now;
+        k.updatedAt = now;
+        kocUpd++;
+      } else {
+        db.kocs.unshift({
+          id: uid('koc'),
+          name: nameRaw || cleanH,
+          handle: cleanH,
+          platform: 'TikTok',
+          channelUrl: cleanH ? `https://www.tiktok.com/${cleanH}` : '',
+          kocGroup: grp,
+          ownerId: targetGroup === 'care_mine' ? me.ownerId : '',
+          staffId: targetGroup === 'care_mine' ? me.staffId : '',
+          teamId: targetGroup === 'care_mine' ? me.teamId : '',
+          status: 'active',
+          pilotStage: 'pilot',
+          tier: inferTierLocal(fol).tier || 'Micro',
+          niche: cat || 'Đa ngành',
+          followers: fol,
+          rating: 4,
+          sharePct: shareStr,
+          feeEndDate: endDate,
+          feeStatus: status,
+          tags: remarks ? `Partner Center, ${remarks}` : 'Partner Center',
+          note: remarks,
+          persona: {},
+          partCompass: { gmv, liveGmv, itemsSold, updatedAt: now },
+          growth: { prevGmv: gmv, gmv, liveGmv, itemsSold },
+          topVideos: [],
+          growthHistory: [],
+          syncSource: 'TikTok Shop Partner Center',
+          lastSyncedAt: now,
+          createdAt: now,
+          updatedAt: now
+        });
+        kocNew++;
+      }
+
+      if (shareStr || endDate) {
+        let fa = (db.feeAgreements || []).find(x => nh && normHandle(x.handle) === nh);
+        if (fa) {
+          if (shareStr) fa.sharePct = shareStr;
+          if (endDate) fa.feeEndDate = endDate;
+          if (status) fa.status = status;
+          if (remarks) fa.remarks = remarks;
+          fa.updatedAt = now;
+        } else {
+          db.feeAgreements.unshift({
+            id: uid('fee'),
+            handle: cleanH,
+            name: nameRaw || cleanH,
+            avatarUrl: '',
+            sharePct: shareStr || '5',
+            feeStartDate: todayStr(),
+            feeEndDate: endDate,
+            status: status || 'Agreed',
+            statusKey: status.toLowerCase().includes('cancel') ? 'cancel_requested' : status.toLowerCase().includes('request') ? 'requested' : 'agreed',
+            remarks,
+            followers: fol,
+            category: cat,
+            source: 'TikTok Shop Partner Center',
+            createdAt: now,
+            updatedAt: now
+          });
+        }
+        feeSynced++;
+      }
+    });
+
+    recordAuditEntry(`Đồng bộ 100% Partner Center: ${kocNew} KOC mới · ${kocUpd} KOC cập nhật · ${feeSynced} Thỏa thuận phí Share %`);
+    saveDB();
+    closeModal();
+    ui.kocGroupTab = targetGroup === 'net' ? 'net' : 'care';
+    if (targetGroup === 'care_mine') ui.kocOwnerFilter = 'mine';
+    renderApp();
+    showToast(`✅ Đã đồng bộ xong Partner Center: ${kocNew} KOC mới, ${kocUpd} KOC cập nhật${feeSynced ? `, ${feeSynced} Share %` : ''} → đang đẩy lên Supabase!`, 'success');
+  };
+
   function renderKocsView() {
     const rawQ = (ui.kocSearch !== undefined && ui.kocSearch !== '') ? ui.kocSearch : (ui.globalSearch || '');
     const curGroup = ui.kocGroupTab === 'net' ? 'net' : 'care';
@@ -3721,6 +4190,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
     const list = baseKocs.map(k => ({ koc: k, stat: getKocStats(k.id) }))
       .filter(({ koc, stat }) => {
+        if (curGroup === 'care' && ui.kocOwnerFilter === 'mine' && !isKocMine(koc)) return false;
+        if (curGroup === 'care' && ui.kocOwnerFilter === 'unassigned' && (koc.ownerId || koc.staffId)) return false;
         if (ui.kocFilters.tier && koc.tier !== ui.kocFilters.tier) return false;
         if (ui.kocFilters.pilotStage && (koc.pilotStage || 'waiting') !== ui.kocFilters.pilotStage) return false;
         if (ui.kocFilters.progress === 'overdue' && stat.overdueOrders === 0) return false;
@@ -3731,6 +4202,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         return true;
       })
       .sort((a, b) => (b.stat.overdueOrders - a.stat.overdueOrders) || (b.stat.videosPending - a.stat.videosPending) || ((Number(b.koc.growth && b.koc.growth.prevGmv) || 0) - (Number(a.koc.growth && a.koc.growth.prevGmv) || 0)) || String(a.koc.name || '').localeCompare(String(b.koc.name || '')));
+
+    const myCareCount = careKocs.filter(isKocMine).length;
+    const unassignedCareCount = careKocs.filter(k => !k.ownerId && !k.staffId).length;
 
     const pilotCount = baseKocs.filter(k => k.pilotStage === 'pilot').length;
     const pageSize = 30;
@@ -3794,12 +4268,22 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </select>
         </div>
         <div class="filter-group">
+          <button class="btn btn-sm btn-warning" onclick="openBulkClaimKocsModal()" title="Chọn nhanh 1 hoặc nhiều KOC từ NET / Partner Share % / Chưa gán đưa về danh sách chăm sóc của tôi">✋ Lấy KOC về mình</button>
+          <button class="btn btn-sm btn-primary" onclick="openPartnerFullSyncModal()" title="Tải file CSV/Excel hoặc dán toàn bộ danh sách từ TikTok Shop Partner Center">📥 Đồng bộ 100% Partner</button>
           <button class="btn btn-sm" style="background:var(--success-soft);color:var(--success);border-color:var(--success-border)" onclick="syncFromChamKocSheet()" title="Đọc live &amp; gộp KOC, Hợp đồng mới nhất từ Google Sheet chăm KOC">${ico('sheet', 14)} Đồng bộ file chăm KOC</button>
           <button class="btn btn-sm btn-success" onclick="setView('koc_connect')">${ico('sparkles', 14)} Kết nối KOC tự động</button>
-          <button class="btn btn-sm" onclick="exportCSV('kocs')">${ico('download', 14)} Xuất CSV</button>
-          <button class="btn btn-sm btn-primary" onclick="openKocModal()">${ico('plus', 14)} Thêm thủ công</button>
+          <button class="btn btn-sm" onclick="openKocModal()">${ico('plus', 14)} Thêm thủ công</button>
         </div>
       </div>
+
+      ${curGroup === 'care' ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+          <span style="font-size:12px;font-weight:700;color:var(--text-3)">Phụ trách chăm sóc:</span>
+          <button type="button" class="btn btn-xs ${!ui.kocOwnerFilter ? 'btn-primary' : ''}" onclick="setKocOwnerFilter('')">Tất cả KOC chăm sóc (${careKocs.length})</button>
+          <button type="button" class="btn btn-xs ${ui.kocOwnerFilter === 'mine' ? 'btn-primary' : ''}" onclick="setKocOwnerFilter('mine')">👤 KOC của tôi (${myCareCount})</button>
+          <button type="button" class="btn btn-xs ${ui.kocOwnerFilter === 'unassigned' ? 'btn-primary' : ''}" onclick="setKocOwnerFilter('unassigned')">⚪ Chưa gán phụ trách (${unassignedCareCount})</button>
+        </div>
+      ` : ''}
 
       ${otherMatches > 0 ? `
         <div class="card" style="padding:10px 14px;margin-bottom:12px;background:#eff6ff;border-color:#93c5fd;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -3891,9 +4375,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                 <div style="display:flex;gap:6px;margin-top:auto;padding-top:4px;border-top:1px solid var(--border);flex-wrap:wrap">
                   <button class="btn btn-sm btn-primary" style="flex:1" onclick="openKocDrawer('${esc(koc.id)}')">Mở hồ sơ KOC</button>
                   ${isCareKoc(koc)
-                    ? `<button class="btn btn-sm" onclick="openPartCompassModal('${esc(koc.id)}')" title="Cập nhật GMV, Livestream & SP bán ra từ PART La bàn dữ liệu">📊 PART</button>
+                    ? `${!isKocMine(koc) ? `<button class="btn btn-sm btn-warning" onclick="claimKocToMe('${esc(koc.id)}')" title="Nhận KOC này về danh sách chăm sóc của tôi">✋ Nhận về mình</button>` : ''}
+                       <button class="btn btn-sm" onclick="openPartCompassModal('${esc(koc.id)}')" title="Cập nhật GMV, Livestream & SP bán ra từ PART La bàn dữ liệu">📊 PART</button>
                        <button class="btn btn-sm" onclick="openSampleModal(null, '${esc(koc.id)}')" title="Giao thêm mẫu cho KOC này">${ico('plus', 14)} Mẫu</button>`
-                    : `<button class="btn btn-sm btn-success" onclick="toggleKocGroup('${esc(koc.id)}')" title="Đưa KOC này vào nhóm Đang chăm sóc của team">+ Chăm sóc</button>`}
+                    : `<button class="btn btn-sm btn-success" onclick="claimKocToMe('${esc(koc.id)}')" title="Đưa KOC này vào nhóm Đang chăm sóc &amp; gán về tôi">✋ Nhận về mình</button>`}
                   <button class="btn btn-sm btn-ghost btn-icon" onclick="openKocModal('${esc(koc.id)}')" title="Sửa thông tin">${ico('edit', 14)}</button>
                 </div>
               </div>`;
@@ -10368,11 +10853,157 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     return (db.feeAgreements || []).filter(f => computeFeeAgreementState(f).isAlert).length;
   }
 
+  function cleanTrackingCode(raw) {
+    return String(raw || '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/\[[^\]]*\]/g, '')
+      .replace(/[\s\-]+/g, '')
+      .trim()
+      .toUpperCase();
+  }
+
+  function detectTrackingCarrier(raw) {
+    const s = String(raw || '').toUpperCase();
+    if (s.includes('VTP') || s.includes('VIETTEL')) return 'Viettel Post';
+    if (s.includes('SPX')) return 'SPX Express';
+    if (s.includes('GHN')) return 'GHN';
+    if (s.includes('GHTK')) return 'GHTK';
+    if (s.includes('J&T') || s.includes('JT')) return 'J&T Express';
+    if (s.includes('VNPOST') || s.includes('EMS')) return 'VNPost';
+    return '';
+  }
+
   window.openContractTracking = function(contractId) {
     const c = (db.contracts || []).find(x => x.id === contractId);
     if (!c || !c.contractTrackingCode) { showToast('Hợp đồng này chưa có mã vận đơn.', 'warning'); return; }
-    copyTextQuick(c.contractTrackingCode, `Đã copy mã vận đơn HĐ ${c.contractTrackingCode} — đang mở tracuudon.vn để kiểm tra KOC đã nhận chưa!`);
+    const cleanCode = cleanTrackingCode(c.contractTrackingCode);
+    copyTextQuick(cleanCode, `Đã copy mã sạch ${cleanCode} — đang mở tracuudon.vn để kiểm tra KOC đã nhận chưa!`);
     window.open('https://tracuudon.vn/', '_blank', 'noopener,noreferrer');
+  };
+
+  window.copyPendingContractTrackings = function() {
+    const pending = (db.contracts || []).filter(c => c.contractTrackingCode && !c.kocReceivedContract);
+    if (!pending.length) {
+      showToast('Không có hợp đồng nào đang chờ KOC nhận có mã vận đơn.', 'info');
+      return;
+    }
+    const codes = pending.map(c => cleanTrackingCode(c.contractTrackingCode)).filter(Boolean);
+    copyTextQuick(codes.join('\n'), `Đã copy ${codes.length} mã vận đơn sạch (${codes.slice(0, 3).join(', ')}${codes.length > 3 ? '...' : ''}) — đang mở tracuudon.vn!`);
+    window.open('https://tracuudon.vn/', '_blank', 'noopener,noreferrer');
+  };
+
+  window.openContractTrackingSyncModal = function() {
+    const pending = (db.contracts || []).filter(c => c.contractTrackingCode && !c.kocReceivedContract);
+    const allWithCode = (db.contracts || []).filter(c => c.contractTrackingCode);
+    const body = `
+      <div style="padding:11px 13px;border-radius:10px;background:var(--primary-soft);border:1px solid var(--primary-border);font-size:12.5px;line-height:1.55;margin-bottom:12px">
+        <b>⚡ Quy trình 2 bước (3 giây) cập nhật Đã nhận &amp; Bật thông báo nhắc tự động:</b><br>
+        1. Bấm nút <b>"Copy ${pending.length} mã chưa nhận &amp; Mở tracuudon.vn"</b> → dán vào <code>tracuudon.vn</code> bấm Tra cứu.<br>
+        2. Trên trang kết quả <code>tracuudon.vn</code>, bấm <b>Ctrl+A → Ctrl+C</b> rồi dán vào ô bên dưới → App <b>tự động nhận diện mã nào đã giao thành công</b>, tự tích <b>✓ KOC đã nhận</b> và bật <b>🔔 Thông báo nhắc KOC ký gửi lại</b> ngay!
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button type="button" class="btn btn-primary" onclick="copyPendingContractTrackings()">
+          📋 Bước 1: Copy ${pending.length} mã chưa nhận &amp; Mở tracuudon.vn
+        </button>
+        <span style="font-size:12px;color:var(--text-3);align-self:center">
+          (Tự bỏ đuôi <code>(VTP)</code> / <code>(SPX)</code> để dán vào tracuudon.vn ăn ngay · Tổng ${allWithCode.length} HĐ có mã)
+        </span>
+      </div>
+
+      <form id="contractTrackPasteForm" onsubmit="parseAndApplyContractTrackingPaste(event)">
+        <div class="form-group full">
+          <label class="form-label">Bước 2: Dán toàn bộ kết quả tra cứu từ <code>tracuudon.vn</code> vào đây <span class="req">*</span></label>
+          <textarea class="form-control" name="pasteText" rows="7" required placeholder="Dán kết quả từ tracuudon.vn vào đây (VD: 159498332527 - Giao thành công / Đã phát thành công / Đang vận chuyển)..."></textarea>
+        </div>
+        <div style="margin-top:8px;padding:9px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--text-2);line-height:1.5">
+          🛡️ <b>Lưu ý minh bạch:</b> Trang <code>tracuudon.vn</code> có lớp chống bot Cloudflare Turnstile nên trình duyệt không thể tự cào ngầm. Để <b>tự động 100% không cần mở web ngoài</b>, anh/chị có thể cấp <b>Token API chính thức của Viettel Post (app ViettelPost) / GHN / GHTK / TrackingMore</b> để em cắm chạy tự động mỗi 1 giờ trên Supabase Edge Function.
+        </div>
+      </form>
+    `;
+    const foot = `
+      <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+      <button type="submit" form="contractTrackPasteForm" class="btn btn-success">⚡ Tự quét, Cập nhật Đã nhận &amp; Bật nhắc nhở</button>
+    `;
+    openModal('🚚 Tự kiểm tra vận đơn & Cập nhật KOC đã nhận', body, foot, true);
+  };
+
+  window.parseAndApplyContractTrackingPaste = function(e) {
+    e.preventDefault();
+    const rawText = String(e.target.pasteText.value || '');
+    if (!rawText.trim()) return;
+
+    const lines = rawText.split(/\r?\n/);
+    const nowIso = new Date().toISOString();
+    const today = todayStr();
+    const deliveredRe = /(giao\s*th[àa]nh\s*c[ôo]ng|ph[áa]t\s*th[àa]nh\s*c[ôo]ng|đ[ãa]\s*giao(\s*h[àa]ng)?|đ[ãa]\s*ph[áa]t|ho[àa]n\s*t[ấa]t\s*giao|ng[ườu][ờo]i\s*nh[ậa]n\s*đ[ãa]\s*nh[ậa]n|delivered|signed|completed)/i;
+    const failedRe = /(ho[àa]n\s*h[àa]ng|chuy[ểe]n\s*ho[àa]n|tr[ảa]\s*l[ạa]i|giao\s*kh[ôo]ng\s*th[àa]nh\s*c[ôo]ng|ph[áa]t\s*kh[ôo]ng\s*th[àa]nh\s*c[ôo]ng|th[ấa]t\s*b[ạa]i|h[ủu]y\s*đ[ơo]n|returned|failed)/i;
+    const transitRe = /(đang\s*v[ậa]n\s*chuy[ểe]n|đang\s*giao|đang\s*ph[áa]t|đ[ãa]\s*l[ấa]y\s*h[àa]ng|nh[ậa]p\s*kho|xu[ấa]t\s*kho|trung\s*chuy[ểe]n|in\s*transit|shipping)/i;
+
+    let matchedContracts = 0;
+    let newlyReceived = [];
+    let failedAlerts = [];
+    let stillTransit = [];
+
+    (db.contracts || []).forEach(c => {
+      if (!c.contractTrackingCode) return;
+      const code = cleanTrackingCode(c.contractTrackingCode);
+      if (!code || code.length < 6) return;
+
+      // Find all lines mentioning this tracking code and inspect surrounding +/- 4 lines
+      const hitIdx = [];
+      lines.forEach((ln, idx) => {
+        if (cleanTrackingCode(ln).includes(code) || ln.toUpperCase().includes(code)) hitIdx.push(idx);
+      });
+      if (!hitIdx.length) return;
+      matchedContracts++;
+
+      const contextText = hitIdx.map(i => lines.slice(Math.max(0, i - 1), Math.min(lines.length, i + 6)).join(' · ')).join(' | ');
+      c.lastTrackingCheckedAt = nowIso;
+
+      if (deliveredRe.test(contextText)) {
+        const wasReceived = Boolean(c.kocReceivedContract);
+        c.contractSent = true;
+        c.kocReceivedContract = true;
+        if (!c.receivedAt) c.receivedAt = nowIso;
+        c.lastTrackingStatus = `✓ Đã giao thành công (${fmtDate(today)})`;
+        c.trackingAlert = '';
+        c.updatedAt = nowIso;
+        if (!wasReceived) newlyReceived.push(c);
+      } else if (failedRe.test(contextText)) {
+        c.lastTrackingStatus = `🔴 Giao thất bại / Hoàn hàng (${fmtDate(today)})`;
+        c.trackingAlert = 'failed';
+        c.updatedAt = nowIso;
+        failedAlerts.push(c);
+      } else if (transitRe.test(contextText)) {
+        c.contractSent = true;
+        c.lastTrackingStatus = `🚚 Đang vận chuyển (${fmtDate(today)})`;
+        c.trackingAlert = '';
+        c.updatedAt = nowIso;
+        stillTransit.push(c);
+      } else {
+        c.lastTrackingStatus = `Đã kiểm tra (${fmtDate(today)}) — chưa thấy trạng thái Giao thành công`;
+        c.updatedAt = nowIso;
+      }
+    });
+
+    if (!matchedContracts) {
+      showToast('Không tìm thấy mã vận đơn hợp đồng nào khớp trong đoạn nội dung vừa dán. Hãy đảm bảo đã copy cả mã vận đơn & trạng thái từ tracuudon.vn!', 'warning');
+      return;
+    }
+
+    recordAuditEntry(`Tự quét vận đơn tracuudon.vn: khớp ${matchedContracts} HĐ · ${newlyReceived.length} KOC vừa nhận · ${stillTransit.length} đang đi · ${failedAlerts.length} hoàn/lỗi`);
+    saveDB();
+    closeModal();
+    renderApp();
+
+    if (newlyReceived.length) {
+      showToast(`🔔 Đã tự động cập nhật ${newlyReceived.length} KOC ĐÃ NHẬN HỢP ĐỒNG (${newlyReceived.map(x => x.partyName).join(', ')}) — hãy bấm "Nhắc" để nhắn KOC ký gửi lại!`, 'success');
+    } else if (failedAlerts.length) {
+      showToast(`🔴 Cảnh báo: ${failedAlerts.length} hợp đồng bị hoàn/giao lỗi (${failedAlerts.map(x => x.partyName).join(', ')})!`, 'danger');
+    } else {
+      showToast(`Đã cập nhật trạng thái vận đơn cho ${matchedContracts} hợp đồng (${stillTransit.length} đang vận chuyển, chưa giao xong).`, 'info');
+    }
   };
 
   window.toggleContractFlag = function(contractId, field) {
@@ -10615,6 +11246,12 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
               ${esc(tm)} (${teamCounts[tm]})
             </button>
           `).join('')}
+          <button type="button" class="btn btn-xs btn-success" style="margin-left:auto" onclick="claimFilteredFeeTeamToMe()" title="Đưa toàn bộ KOC thuộc bộ lọc Team này vào KOC đang chăm sóc của tôi">
+            ✋ Nhận ${activeTeam ? `${teamScopedFees.length} KOC ${esc(activeTeam)}` : 'tất cả'} về chăm sóc của tôi
+          </button>
+          <button type="button" class="btn btn-xs btn-primary" onclick="openPartnerFullSyncModal()" title="Đồng bộ thêm toàn bộ thỏa thuận phí từ Partner Center">
+            📥 Đồng bộ thêm từ Partner
+          </button>
         </div>
 
         <div class="summary-strip">
@@ -10663,6 +11300,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
                       <div class="cell-sub">${esc(f.status || '')}</div>
                     </td>
                     <td style="text-align:right;white-space:nowrap">
+                      <button class="btn btn-xs btn-primary" onclick="claimFeeAgreementKocToMe('${esc(f.id)}')" title="Nhận KOC này vào danh sách KOC đang chăm sóc của tôi">✋ Chăm sóc</button>
                       <button class="btn btn-xs btn-warning" onclick="copyFeeRenewalReminder('${esc(f.id)}')" title="Copy tin nhắn nhắc gia hạn Share %">${ico('copy', 12)} Nhắc KOC</button>
                       <button class="btn btn-xs btn-success" onclick="renewFeeAgreement('${esc(f.id)}')" title="Gia hạn thêm 6 tháng">+6T</button>
                       <button class="btn btn-xs btn-ghost" onclick="openFeeAgreementModal('${esc(f.id)}')">${ico('edit', 13)}</button>
@@ -10691,17 +11329,30 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
 
     const notSentCount = allC.filter(c => computeContractState(c).stateKey === 'not_sent').length;
     const sentWaitCount = allC.filter(c => computeContractState(c).stateKey === 'sent_waiting').length;
+    const receivedNeedReturn = allC.filter(c => c.kocReceivedContract && !c.kocReturnedContract);
+    const failedTrackList = allC.filter(c => c.trackingAlert === 'failed' && !c.kocReceivedContract);
     const overdue10Count = allC.filter(c => computeContractState(c).stateKey === 'overdue_10d').length;
     const doneCount = allC.filter(c => computeContractState(c).stateKey === 'completed').length;
 
     return `
       ${sectionTabs}
-      ${notSentCount > 0 || overdue10Count > 0 ? `
-        <div class="card" style="padding:11px 14px;margin-bottom:12px;background:var(--danger-soft);border-color:var(--danger-border);font-size:13px;color:var(--danger);font-weight:600">
+      ${notSentCount > 0 || overdue10Count > 0 || failedTrackList.length > 0 ? `
+        <div class="card" style="padding:11px 14px;margin-bottom:10px;background:var(--danger-soft);border-color:var(--danger-border);font-size:13px;color:var(--danger);font-weight:600">
           🔔 Nhắc nhở tự động (Quy trình 10 ngày):
           ${notSentCount > 0 ? `<span><b>${notSentCount}</b> hợp đồng CHƯA ĐƯỢC GỬI ĐI · </span>` : ''}
           ${sentWaitCount > 0 ? `<span><b>${sentWaitCount}</b> hợp đồng đã gửi nhưng KOC chưa nhận · </span>` : ''}
-          ${overdue10Count > 0 ? `<span><b>${overdue10Count}</b> hợp đồng QUÁ HẠN 10 NGÀY!</span>` : ''}
+          ${overdue10Count > 0 ? `<span><b>${overdue10Count}</b> hợp đồng QUÁ HẠN 10 NGÀY! · </span>` : ''}
+          ${failedTrackList.length > 0 ? `<span>🔴 <b>${failedTrackList.length}</b> vận đơn báo GIAO LỖI / HOÀN HÀNG (${failedTrackList.map(x => esc(x.partyName)).join(', ')})!</span>` : ''}
+        </div>
+      ` : ''}
+      ${receivedNeedReturn.length > 0 ? `
+        <div class="card" style="padding:11px 14px;margin-bottom:12px;background:#ecfdf5;border-color:#6ee7b7;font-size:13px;color:#065f46;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div>
+            ✅ <b>Thông báo nhắc KOC ký gửi lại (${receivedNeedReturn.length} HĐ):</b>
+            ${receivedNeedReturn.slice(0, 5).map(x => `<span class="badge badge-success" style="margin-left:4px">${esc(x.partyName)}</span>`).join('')}
+            ${receivedNeedReturn.length > 5 ? ` +${receivedNeedReturn.length - 5} KOC khác` : ''} đã nhận hợp đồng — hãy nhắn KOC ký &amp; gửi lại trong hạn 10 ngày!
+          </div>
+          <button type="button" class="btn btn-xs btn-warning" onclick="copyContractReminder('${esc(receivedNeedReturn[0].id)}')">${ico('copy', 12)} Copy tin nhắn nhắc ${esc(receivedNeedReturn[0].partyName)}</button>
         </div>
       ` : ''}
 
@@ -10717,6 +11368,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
           </select>
         </div>
         <div class="filter-group">
+          <button class="btn btn-sm btn-success" onclick="openContractTrackingSyncModal()" title="Tra cứu hàng loạt tracuudon.vn &amp; tự cập nhật trạng thái Đã nhận + bật thông báo nhắc">🚚 Tự cập nhật vận đơn (${sentWaitCount})</button>
           <button class="btn btn-sm" onclick="exportExcelReport('contracts')">${ico('download', 14)} Xuất Excel HĐ</button>
           <button class="btn btn-sm btn-primary" onclick="openContractModal()">${ico('plus', 14)} Thêm hợp đồng KOC</button>
         </div>
@@ -10768,9 +11420,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
                       <td>
                         ${c.contractTrackingCode
                           ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-                               <span class="tag num"><b>${esc(c.contractTrackingCode)}</b>${c.contractCarrier ? ' (' + esc(c.contractCarrier) + ')' : ''}</span>
-                               <button type="button" class="prod-link-chip" style="padding:1px 6px;font-size:11px;border:none;cursor:pointer" onclick="openContractTracking('${esc(c.id)}')" title="Copy mã vận đơn &amp; mở tracuudon.vn xem KOC đã nhận chưa">tracuudon.vn ${ico('external', 10)}</button>
-                             </div>`
+                               <span class="tag num"><b>${esc(cleanTrackingCode(c.contractTrackingCode))}</b>${(c.contractCarrier || detectTrackingCarrier(c.contractTrackingCode)) ? ' (' + esc(c.contractCarrier || detectTrackingCarrier(c.contractTrackingCode)) + ')' : ''}</span>
+                               <button type="button" class="prod-link-chip" style="padding:1px 6px;font-size:11px;border:none;cursor:pointer" onclick="openContractTracking('${esc(c.id)}')" title="Copy mã sạch &amp; mở tracuudon.vn">tracuudon.vn ${ico('external', 10)}</button>
+                             </div>
+                             ${c.lastTrackingStatus ? `<div class="cell-sub" style="margin-top:3px;color:${c.trackingAlert === 'failed' ? 'var(--danger)' : c.kocReceivedContract ? 'var(--success)' : 'var(--text-3)'}">${esc(c.lastTrackingStatus)}</div>` : ''}`
                           : '<span class="cell-sub">Chưa nhập mã vận đơn</span>'}
                       </td>
                       <td>

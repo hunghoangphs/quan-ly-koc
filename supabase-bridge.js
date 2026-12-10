@@ -420,6 +420,11 @@
   }
 
   function mapContractFromSb(row) {
+    const ex = (row.extra && typeof row.extra === 'object') ? row.extra : {};
+    const sentDateStr = ex.sentDate || (row.sent_at ? String(row.sent_at).slice(0, 10) : '') || row.signed_date || '';
+    const trCode = row.tracking_code || ex.contractTrackingCode || '';
+    const trCar = row.carrier || ex.contractCarrier || '';
+    const isSent = ex.contractSent !== undefined ? Boolean(ex.contractSent) : Boolean(row.sent_at || trCode || row.koc_received || row.koc_returned);
     return {
       id: row.id,
       code: row.code || row.id,
@@ -430,8 +435,12 @@
       teamId: row.team_id || '',
       ownerId: row.owner_id || '',
       staffId: row.owner_id || row.legacy_staff_id || '',
-      trackingCode: row.tracking_code || '',
-      carrier: row.carrier || '',
+      trackingCode: trCode,
+      contractTrackingCode: trCode,
+      carrier: trCar,
+      contractCarrier: trCar,
+      contractSent: isSent,
+      sentDate: sentDateStr,
       sentAt: row.sent_at || '',
       kocReceivedContract: Boolean(row.koc_received),
       receivedAt: row.received_at || '',
@@ -444,6 +453,10 @@
       renewalStatus: row.renewal_status || 'active',
       commitments: row.commitments || '',
       proofImageUrl: row.proof_image_url || '',
+      contractImageUrl: row.proof_image_url || ex.contractImageUrl || '',
+      lastTrackingStatus: ex.lastTrackingStatus || '',
+      lastTrackingCheckedAt: ex.lastTrackingCheckedAt || '',
+      trackingAlert: ex.trackingAlert || '',
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
@@ -683,6 +696,9 @@
   function toSbContract(c, prof) {
     const rawTeam = c.teamId || (prof ? prof.team_id : null);
     const rawOwner = c.ownerId || (isValidUuid(c.staffId) ? c.staffId : null) || (prof ? prof.id : null);
+    const trCode = c.contractTrackingCode || c.trackingCode || '';
+    const trCar = c.contractCarrier || c.carrier || '';
+    const sentIso = c.sentAt || (c.sentDate ? (String(c.sentDate).length === 10 ? c.sentDate + 'T00:00:00Z' : c.sentDate) : null);
     return {
       id: String(c.id),
       code: c.code || String(c.id),
@@ -691,9 +707,9 @@
       title: c.title || 'Hợp đồng KOC PHS GROUP',
       team_id: isValidUuid(rawTeam) ? rawTeam : null,
       owner_id: isValidUuid(rawOwner) ? rawOwner : null,
-      tracking_code: c.trackingCode || '',
-      carrier: c.carrier || '',
-      sent_at: c.sentAt || null,
+      tracking_code: trCode,
+      carrier: trCar,
+      sent_at: sentIso,
       koc_received: Boolean(c.kocReceivedContract),
       received_at: c.receivedAt || null,
       koc_returned: Boolean(c.kocReturnedContract),
@@ -704,7 +720,17 @@
       deadline_days: Number(c.reminderDays || 10) || 10,
       renewal_status: c.renewalStatus || 'active',
       commitments: c.commitments || '',
-      proof_image_url: c.proofImageUrl || ''
+      proof_image_url: c.contractImageUrl || c.proofImageUrl || '',
+      extra: {
+        contractSent: Boolean(c.contractSent),
+        sentDate: c.sentDate || '',
+        contractTrackingCode: trCode,
+        contractCarrier: trCar,
+        contractImageUrl: c.contractImageUrl || c.proofImageUrl || '',
+        lastTrackingStatus: c.lastTrackingStatus || '',
+        lastTrackingCheckedAt: c.lastTrackingCheckedAt || '',
+        trackingAlert: c.trackingAlert || ''
+      }
     };
   }
 
