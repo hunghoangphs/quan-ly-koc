@@ -1548,7 +1548,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=2"></script>
+<script src="./supabase-bridge.js?v=3"></script>
 <script>
 (function() {
   'use strict';
@@ -10312,7 +10312,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   };
 
   /* --- MỤC 6: PHÂN HỆ 7 — QUẢN LÝ HỢP ĐỒNG & NHẮC NHỞ --- */
-  const contractFilters = { section: 'paper', partyType: '', state: '', feeState: '', feeShare: '', feeQ: '' };
+  const contractFilters = { section: 'paper', partyType: '', state: '', feeState: '', feeShare: '', feeTeam: '', feeQ: '' };
   window.setContractSection = function(sec) {
     contractFilters.section = sec === 'fee' ? 'fee' : 'paper';
     renderApp();
@@ -10320,7 +10320,28 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   window.setContractFilter = function(key, val) {
     contractFilters[key] = val;
     renderApp();
+    if (key === 'feeQ') {
+      const el = document.getElementById('feeAgreementSearchInput');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }
   };
+
+  function extractFeeTeam(remarks) {
+    const raw = String(remarks || '').trim();
+    if (!raw) return 'Chưa gắn Team';
+    const norm = normSearchVi(raw);
+    const numMatch = norm.match(/\bteam\s*(\d+)\b/);
+    if (numMatch) return 'Team ' + numMatch[1];
+    if (norm.includes('team huong')) return 'Team Hường';
+    if (norm.includes('team quan')) return 'Team Quân';
+    if (norm.includes('team minh')) return 'Team Minh';
+    const namedMatch = raw.match(/team\s+([^\-\(\/,]+)/i);
+    if (namedMatch && namedMatch[1]) {
+      const cleaned = namedMatch[1].trim().replace(/\s+/g, ' ');
+      if (cleaned) return 'Team ' + cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+    }
+    return 'Khác / Cá nhân';
+  }
 
   function computeFeeAgreementState(f) {
     const raw = String(f.status || '').toLowerCase();
@@ -10517,13 +10538,30 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     `;
 
     if (contractFilters.section === 'fee') {
-      const q = (contractFilters.feeQ || ui.globalSearch || '').toLowerCase();
-      const feeList = allFees.map(f => ({ f, st: computeFeeAgreementState(f) }))
-        .filter(({ f, st }) => {
+      const qRaw = contractFilters.feeQ || ui.globalSearch || '';
+      const qNorm = normSearchVi(qRaw);
+
+      // Dem so luong theo tung Team (chuan hoa gop cac cach viet hoa/thuong, co/khong dau)
+      const teamCounts = {};
+      allFees.forEach(f => {
+        const tm = extractFeeTeam(f.remarks);
+        teamCounts[tm] = (teamCounts[tm] || 0) + 1;
+      });
+      const teamNames = Object.keys(teamCounts).sort((a, b) => {
+        if (a === 'Khác / Cá nhân' || a === 'Chưa gắn Team') return 1;
+        if (b === 'Khác / Cá nhân' || b === 'Chưa gắn Team') return -1;
+        return (teamCounts[b] - teamCounts[a]) || a.localeCompare(b);
+      });
+
+      const activeTeam = contractFilters.feeTeam || '';
+      const teamScopedFees = activeTeam ? allFees.filter(f => extractFeeTeam(f.remarks) === activeTeam) : allFees;
+
+      const feeList = teamScopedFees.map(f => ({ f, st: computeFeeAgreementState(f), team: extractFeeTeam(f.remarks) }))
+        .filter(({ f, st, team }) => {
           if (contractFilters.feeState === 'alert' && !st.isAlert) return false;
           if (contractFilters.feeState && contractFilters.feeState !== 'alert' && st.stateKey !== contractFilters.feeState) return false;
           if (contractFilters.feeShare && String(f.sharePct) !== contractFilters.feeShare) return false;
-          if (q && !`${f.name} ${f.handle} ${f.remarks || ''} ${f.category || ''}`.toLowerCase().includes(q)) return false;
+          if (qNorm && !normSearchVi(`${f.name || ''} ${f.handle || ''} ${f.remarks || ''} ${team} ${f.category || ''}`).includes(qNorm)) return false;
           return true;
         })
         .sort((a, b) => {
@@ -10531,18 +10569,23 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
           return (prio(a.st.stateKey) - prio(b.st.stateKey)) || String(a.f.feeEndDate || '9999').localeCompare(String(b.f.feeEndDate || '9999'));
         });
 
-      const cntCancel = allFees.filter(f => computeFeeAgreementState(f).stateKey === 'cancel_requested').length;
-      const cntExpSoon = allFees.filter(f => ['expiring', 'expired'].includes(computeFeeAgreementState(f).stateKey)).length;
-      const cntReq = allFees.filter(f => computeFeeAgreementState(f).stateKey === 'requested').length;
+      const teamAlertCnt = teamScopedFees.filter(f => computeFeeAgreementState(f).isAlert).length;
+      const cntCancel = teamScopedFees.filter(f => computeFeeAgreementState(f).stateKey === 'cancel_requested').length;
+      const cntExpSoon = teamScopedFees.filter(f => ['expiring', 'expired'].includes(computeFeeAgreementState(f).stateKey)).length;
+      const cntReq = teamScopedFees.filter(f => computeFeeAgreementState(f).stateKey === 'requested').length;
 
       return `
         ${sectionTabs}
         <div class="toolbar">
           <div class="filter-group">
-            <input class="form-control" style="max-width:220px" placeholder="Tìm KOC, @handle, Team..." value="${esc(contractFilters.feeQ || '')}" oninput="setContractFilter('feeQ', this.value)">
+            <input id="feeAgreementSearchInput" class="form-control" style="max-width:220px" placeholder="Tìm KOC, @handle, Team..." value="${esc(contractFilters.feeQ || '')}" oninput="setContractFilter('feeQ', this.value)">
+            <select class="filter-select" onchange="setContractFilter('feeTeam', this.value)" style="font-weight:700;${activeTeam ? 'border-color:var(--primary);background:var(--primary-soft);color:var(--primary)' : ''}">
+              <option value="">🏢 Tất cả Team (${allFees.length})</option>
+              ${teamNames.map(tm => `<option value="${esc(tm)}" ${activeTeam === tm ? 'selected' : ''}>🏢 ${esc(tm)} (${teamCounts[tm]})</option>`).join('')}
+            </select>
             <select class="filter-select" onchange="setContractFilter('feeState', this.value)">
-              <option value="">Mọi trạng thái Share % (${allFees.length})</option>
-              <option value="alert" ${contractFilters.feeState === 'alert' ? 'selected' : ''}>⚠️ Cần xử lý ngay (${feeAlertCnt})</option>
+              <option value="">Mọi trạng thái Share % (${teamScopedFees.length})</option>
+              <option value="alert" ${contractFilters.feeState === 'alert' ? 'selected' : ''}>⚠️ Cần xử lý ngay (${teamAlertCnt})</option>
               <option value="cancel_requested" ${contractFilters.feeState === 'cancel_requested' ? 'selected' : ''}>🔴 KOC yêu cầu hủy (${cntCancel})</option>
               <option value="expiring" ${contractFilters.feeState === 'expiring' ? 'selected' : ''}>⏰ Sắp hết hạn ≤ 30 ngày (${cntExpSoon})</option>
               <option value="requested" ${contractFilters.feeState === 'requested' ? 'selected' : ''}>⏳ Chờ KOC duyệt (${cntReq})</option>
@@ -10561,8 +10604,21 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
           </div>
         </div>
 
+        <!-- Thanh chip lọc nhanh theo Team (1 chạm tách riêng team mình) -->
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+          <span style="font-size:12px;font-weight:700;color:var(--text-3);margin-right:2px">Lọc nhanh Team:</span>
+          <button type="button" class="btn btn-xs ${!activeTeam ? 'btn-primary' : ''}" onclick="setContractFilter('feeTeam', '')">
+            Tất cả (${allFees.length})
+          </button>
+          ${teamNames.map(tm => `
+            <button type="button" class="btn btn-xs ${activeTeam === tm ? 'btn-primary' : ''}" onclick="setContractFilter('feeTeam', '${esc(tm)}')">
+              ${esc(tm)} (${teamCounts[tm]})
+            </button>
+          `).join('')}
+        </div>
+
         <div class="summary-strip">
-          <div class="summary-item"><span class="lbl">Tổng thỏa thuận phí:</span><span class="val num">${allFees.length}</span></div>
+          <div class="summary-item"><span class="lbl">${activeTeam ? `Tổng (${esc(activeTeam)}):` : 'Tổng thỏa thuận phí:'}</span><span class="val num">${teamScopedFees.length}</span></div>
           <div class="summary-item"><span class="lbl">Yêu cầu hủy Share %:</span><span class="val num" style="color:var(--danger)">${cntCancel}</span></div>
           <div class="summary-item"><span class="lbl">Sắp hết hạn ≤ 30 ngày:</span><span class="val num" style="color:var(--warning)">${cntExpSoon}</span></div>
           <div class="summary-item"><span class="lbl">Đang chờ KOC duyệt:</span><span class="val num" style="color:var(--primary)">${cntReq}</span></div>
@@ -10582,7 +10638,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
                 </tr>
               </thead>
               <tbody>
-                ${feeList.map(({ f, st }) => `
+                ${feeList.map(({ f, st, team }) => `
                   <tr>
                     <td>
                       <div style="display:flex;align-items:center;gap:9px">
@@ -10598,7 +10654,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
                       <div style="font-weight:700;color:${st.stateKey === 'expired' || (st.daysLeft !== null && st.daysLeft <= 10) ? 'var(--danger)' : st.stateKey === 'expiring' ? 'var(--warning)' : 'inherit'}">${fmtDate(f.feeEndDate)}</div>
                       ${st.daysLeft !== null ? `<div class="cell-sub">${st.daysLeft >= 0 ? 'Còn ' + st.daysLeft + ' ngày' : 'Quá hạn ' + Math.abs(st.daysLeft) + ' ngày'}</div>` : ''}
                     </td>
-                    <td><span class="tag">${esc(f.remarks || '—')}</span></td>
+                    <td>
+                      <button type="button" class="badge badge-primary" style="cursor:pointer;border:none" title="Bấm để lọc riêng ${esc(team)}" onclick="setContractFilter('feeTeam', '${esc(team)}')">🏢 ${esc(team)}</button>
+                      ${f.remarks && normSearchVi(f.remarks) !== normSearchVi(team) ? `<div class="cell-sub" style="margin-top:3px">${esc(f.remarks)}</div>` : ''}
+                    </td>
                     <td>
                       <span class="badge ${st.badge}">${st.label}</span>
                       <div class="cell-sub">${esc(f.status || '')}</div>

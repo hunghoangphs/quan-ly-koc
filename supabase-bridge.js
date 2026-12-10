@@ -735,6 +735,28 @@
     };
   }
 
+  function toSbFee(f, prof) {
+    const rawTeam = f.teamId || (prof ? prof.team_id : null);
+    const rawOwner = f.ownerId || (prof ? prof.id : null);
+    return {
+      id: String(f.id),
+      handle: f.handle || '',
+      name: f.name || '',
+      avatar_url: f.avatarUrl || '',
+      share_pct: String(f.sharePct || ''),
+      fee_start_date: String(f.feeStartDate || ''),
+      fee_end_date: String(f.feeEndDate || ''),
+      status: f.status || '',
+      status_key: f.statusKey || '',
+      remarks: f.remarks || '',
+      followers: String(f.followers || ''),
+      category: f.category || '',
+      source: f.source || 'TikTok Shop Partner Center',
+      team_id: isValidUuid(rawTeam) ? rawTeam : null,
+      owner_id: isValidUuid(rawOwner) ? rawOwner : null
+    };
+  }
+
   async function pushChangesToSupabase() {
     if (!isConfigured() || !RBAC.isApproved() || !window.db) return;
     hasPendingPush = false;
@@ -743,6 +765,7 @@
       ['kocs', 'kocs', toSbKoc],
       ['products', 'products', toSbProduct],
       ['contracts', 'koc_contracts', toSbContract],
+      ['feeAgreements', 'fee_agreements', toSbFee],
       ['samples', 'koc_product_assignments', toSbAssign]
     ];
     let pushedCount = 0;
