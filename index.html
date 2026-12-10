@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="PHS KOC Hub">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="icon" type="image/png" href="./icon-192.png">
-<title>PHS GROUP — KOC Affiliate Hub</title>
+<meta name="apple-mobile-web-app-title" content="Trang Trần">
+<link rel="manifest" href="./manifest.webmanifest?v=2">
+<link rel="apple-touch-icon" href="./icon-192.png?v=2">
+<link rel="icon" type="image/png" href="./icon-192.png?v=2">
+<title>Trang Trần — KOC Affiliate Hub</title>
 <style>
 :root {
   /* PHS GROUP Ngũ Hành Brand Palette: Đen · Trắng · Đỏ · Xanh · Vàng */
@@ -1415,7 +1415,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 }
 .prod-link-chip:hover { text-decoration: none; background: var(--primary); color: #fff; }
 .nguhanh-bar { height: 3px; width: 100%; background: linear-gradient(90deg, #111827 0%, #dc2626 32%, #eab308 62%, #059669 84%, #0284c7 100%); position: fixed; top: 0; left: 0; z-index: 9999; pointer-events: none; }
-.brand-logo-img { width: 40px; height: 40px; border-radius: 10px; overflow: hidden; flex-shrink: 0; border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(220,38,38,0.22); background: #111827; display: flex; align-items: center; justify-content: center; }
+.brand-logo-img { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; flex-shrink: 0; border: 1.5px solid var(--border); box-shadow: 0 2px 8px rgba(17,24,39,0.14); background: #ffffff; display: flex; align-items: center; justify-content: center; }
 .brand-logo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .proof-thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); cursor: pointer; background: var(--surface-2); }
 .hub-subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
@@ -1449,10 +1449,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
   <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-logo-img"><img src="./icon-192.png" alt="PHS GROUP"></div>
+      <div class="brand-logo-img"><img src="./icon-192.png?v=2" alt="Trang Trần"></div>
       <div class="brand-text">
-        <div class="brand-title" id="brandTitle"><span style="color:#dc2626">PHS</span> GROUP</div>
-        <div class="brand-sub">Vững bước thành công · KOC Hub</div>
+        <div class="brand-title" id="brandTitle"><span style="color:#dc2626">Trang</span> Trần</div>
+        <div class="brand-sub">KOC Affiliate Hub</div>
       </div>
     </div>
 
@@ -1548,7 +1548,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=4"></script>
+<script src="./supabase-bridge.js?v=5"></script>
 <script>
 (function() {
   'use strict';
@@ -1749,7 +1749,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     return {
       version: 1,
       settings: {
-        workspaceName: 'PHS GROUP · KOC Hub',
+        workspaceName: 'Trang Trần · KOC Hub',
         dueSoonDays: 3,
         staleReceivedDays: 5,
         shippingSlowDays: 3,
@@ -2024,7 +2024,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       return {
         version: 1,
         settings: Object.assign({
-          workspaceName: 'PHS GROUP · KOC Hub',
+          workspaceName: 'Trang Trần · KOC Hub',
           dueSoonDays: 3,
           staleReceivedDays: 5,
           shippingSlowDays: 3,
@@ -2626,7 +2626,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
   function renderChrome() {
     const brandEl = document.getElementById('brandTitle');
-    if (brandEl) brandEl.innerHTML = '<span style="color:#dc2626">PHS</span> GROUP';
+    if (brandEl) brandEl.innerHTML = '<span style="color:#dc2626">Trang</span> Trần';
     document.getElementById('ico-plus-cta').innerHTML = ico('plus', 15);
     document.getElementById('ico-plus-top').innerHTML = ico('plus', 15);
     document.getElementById('ico-settings').innerHTML = ico('settings', 15);
@@ -2662,7 +2662,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const curParent = isKocRole ? (visibleNav.find(n => n.id === ui.view) || visibleNav[0]) : findParentNav(ui.view);
     const navEl = document.getElementById('sidebarNav');
     navEl.innerHTML = `
-      <div class="nav-section-label">${isKocRole ? 'Cổng KOC · PHS GROUP' : '7 Phân hệ chính · PHS GROUP'}</div>
+      <div class="nav-section-label">${isKocRole ? 'Cổng KOC · Trang Trần' : '7 Phân hệ chính · Trang Trần'}</div>
       ${visibleNav.map(item => {
         let badge = '';
         if (item.id === 'dashboard' && (totalAlerts + contractWarnCount) > 0) {
@@ -13258,9 +13258,9 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       ov.innerHTML = `
         <div class="auth-card">
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
-            <img src="./icon-192.png" alt="PHS GROUP" style="width:48px;height:48px;border-radius:11px;border:1px solid var(--border)">
+            <img src="./icon-192.png?v=2" alt="Trang Trần" style="width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:#fff">
             <div>
-              <div style="font-weight:800;font-size:17px"><span style="color:#dc2626">PHS</span> GROUP · KOC Hub</div>
+              <div style="font-weight:800;font-size:17px"><span style="color:#dc2626">Trang</span> Trần · KOC Hub</div>
               <div style="font-size:12.5px;color:var(--text-3)">Đăng nhập nội bộ (Admin · Quản lý · Nhân viên)</div>
             </div>
           </div>
@@ -13379,9 +13379,9 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       const roleLabel = window.PHS_RBAC.roleLabel(s.role);
       const body = `
         <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:#111827;color:#fff;margin-bottom:14px">
-          <img src="./icon-192.png" alt="PHS" style="width:42px;height:42px;border-radius:9px">
+          <img src="./icon-192.png?v=2" alt="Trang Trần" style="width:44px;height:44px;border-radius:50%;background:#fff">
           <div>
-            <div style="font-weight:800;font-size:15px"><span style="color:#ef4444">PHS</span> GROUP · Supabase Gmail Auth</div>
+            <div style="font-weight:800;font-size:15px"><span style="color:#ef4444">Trang</span> Trần · Supabase Gmail Auth</div>
             <div style="font-size:12px;color:#d1d5db">${esc(s.name)} (${esc(s.email || s.username)})</div>
             <div style="font-size:11.5px;color:#93c5fd;margin-top:2px">Vai trò: <b>${esc(roleLabel)}</b>${s.teamName ? ` · Team: <b>${esc(s.teamName)}</b>` : ''}</div>
           </div>
@@ -13397,14 +13397,14 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
         ${window.PHS_RBAC.isAdmin() ? `<button type="button" class="btn" onclick="closeModal();window.PHS_SB.openSupabaseConfigModal()">⚙️ Cấu hình Supabase</button>` : ''}
         <button type="button" class="btn btn-primary" onclick="closeModal();window.PHS_SB.pullAllFromSupabase(false)">🔄 Đồng bộ ngay</button>
       `;
-      openModal('Thông tin Tài khoản PHS GROUP', body, foot);
+      openModal('Thông tin Tài khoản Trang Trần', body, foot);
       return;
     }
     const body = `
       <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:#111827;color:#fff;margin-bottom:14px">
-        <img src="./icon-192.png" alt="PHS" style="width:42px;height:42px;border-radius:9px">
+        <img src="./icon-192.png?v=2" alt="Trang Trần" style="width:44px;height:44px;border-radius:50%;background:#fff">
         <div>
-          <div style="font-weight:800;font-size:15px"><span style="color:#ef4444">PHS</span> GROUP · Đăng nhập nội bộ</div>
+          <div style="font-weight:800;font-size:15px"><span style="color:#ef4444">Trang</span> Trần · Đăng nhập nội bộ</div>
           <div style="font-size:12px;color:#d1d5db">Đang dùng: <b>${esc(s.name)}</b> (${esc(s.username)} · ${s.role.toUpperCase()})</div>
         </div>
       </div>
@@ -13429,7 +13429,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       <button type="button" class="btn" onclick="closeModal();window.PHS_SB && window.PHS_SB.openSupabaseConfigModal()">⚡ Kết nối Supabase</button>
       <button type="submit" form="loginSwitchForm" class="btn btn-primary">Đăng nhập</button>
     `;
-    openModal('Đăng nhập tài khoản PHS GROUP', body, foot);
+    openModal('Đăng nhập tài khoản Trang Trần', body, foot);
   };
 
   window.submitAccountLogin = function(e) {

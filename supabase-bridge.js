@@ -268,7 +268,7 @@
       localStorage.removeItem('phs_koc_session_v1');
     } catch (_) {}
     renderAuthOverlay(true);
-    toast('Đã đăng xuất an toàn khỏi hệ thống PHS GROUP.', 'info');
+    toast('Đã đăng xuất an toàn khỏi hệ thống Trang Trần.', 'info');
   }
 
   async function fetchMyProfile() {
@@ -981,7 +981,7 @@
             <input type="password" class="form-control" name="password" required autocomplete="current-password" placeholder="Nhập mật khẩu...">
           </div>
           <div class="form-group full" style="margin-top:4px">
-            <button type="submit" class="btn btn-primary btn-block" id="sbLoginBtn">🔐 Đăng nhập PHS GROUP</button>
+            <button type="submit" class="btn btn-primary btn-block" id="sbLoginBtn">🔐 Đăng nhập Trang Trần</button>
           </div>
         </form>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px">
@@ -1012,7 +1012,7 @@
           </div>
         </form>
         <div style="font-size:11.5px;color:#6b7280;margin-top:10px;line-height:1.5;background:#f9fafb;padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb">
-          🛡️ Tài khoản mới sẽ ở trạng thái <b>Chờ duyệt</b> cho đến khi <b>Admin PHS GROUP</b> kích hoạt và phân quyền (<i>Admin / Quản lý / Nhân viên</i>).
+          🛡️ Tài khoản mới sẽ ở trạng thái <b>Chờ duyệt</b> cho đến khi <b>Admin Trang Trần</b> kích hoạt và phân quyền (<i>Admin / Quản lý / Nhân viên</i>).
         </div>`;
     } else if (authTab === 'forgot') {
       formHtml = `
@@ -1050,9 +1050,9 @@
     return `
       <div class="auth-card" style="max-width:430px">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
-          <img src="./icon-192.png" alt="PHS GROUP" style="width:48px;height:48px;border-radius:11px;border:1px solid #e5e7eb">
+          <img src="./icon-192.png?v=2" alt="Trang Trần" style="width:48px;height:48px;border-radius:50%;border:1px solid #e5e7eb;background:#fff">
           <div style="flex:1">
-            <div style="font-weight:800;font-size:17px;color:#111827"><span style="color:#dc2626">PHS</span> GROUP · KOC Affiliate Hub</div>
+            <div style="font-weight:800;font-size:17px;color:#111827"><span style="color:#dc2626">Trang</span> Trần · KOC Affiliate Hub</div>
             <div style="font-size:12px;color:#6b7280">Hệ thống bảo mật Supabase · Phân quyền 3 cấp</div>
           </div>
           <button type="button" class="btn btn-xs" title="Cấu hình máy chủ Supabase" onclick="window.PHS_SB.setAuthTab('setup')">⚙️</button>
@@ -1074,7 +1074,7 @@
         <h3 style="margin:0 0 6px;font-size:18px;font-weight:800">Tài khoản đang chờ Admin duyệt</h3>
         <p style="font-size:13px;color:#4b5563;line-height:1.55;margin:0 0 14px">
           Xin chào <b>${escHtml(prof.full_name || prof.email)}</b> (<code>${escHtml(prof.email)}</code>).<br>
-          Tài khoản của bạn đã đăng ký thành công nhưng cần <b>Admin PHS GROUP</b> kích hoạt và phân quyền (<i>Admin / Quản lý / Nhân viên</i>) trước khi truy cập dữ liệu.
+          Tài khoản của bạn đã đăng ký thành công nhưng cần <b>Admin Trang Trần</b> kích hoạt và phân quyền (<i>Admin / Quản lý / Nhân viên</i>) trước khi truy cập dữ liệu.
         </p>
         <div style="display:flex;gap:8px;justify-content:center">
           <button type="button" class="btn btn-primary" onclick="window.PHS_SB.recheckApproval()">🔄 Kiểm tra trạng thái duyệt</button>
@@ -1089,7 +1089,7 @@
         <div style="width:56px;height:56px;border-radius:14px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 12px">🚫</div>
         <h3 style="margin:0 0 6px;font-size:18px;font-weight:800">Tài khoản đã bị tạm khóa</h3>
         <p style="font-size:13px;color:#4b5563;line-height:1.55;margin:0 0 14px">
-          Tài khoản <code>${escHtml(prof.email)}</code> hiện đang ở trạng thái tạm khóa. Vui lòng liên hệ Admin PHS GROUP để được hỗ trợ.
+          Tài khoản <code>${escHtml(prof.email)}</code> hiện đang ở trạng thái tạm khóa. Vui lòng liên hệ Admin Trang Trần để được hỗ trợ.
         </p>
         <button type="button" class="btn btn-danger" onclick="window.PHS_SB.signOut()">Đăng xuất</button>
       </div>`;
@@ -1099,10 +1099,10 @@
     return `
       <div class="auth-card" style="max-width:430px">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
-          <img src="./icon-192.png" alt="PHS GROUP" style="width:44px;height:44px;border-radius:10px">
+          <img src="./icon-192.png?v=2" alt="Trang Trần" style="width:44px;height:44px;border-radius:50%;background:#fff">
           <div>
             <div style="font-weight:800;font-size:16px">Đặt lại mật khẩu mới</div>
-            <div style="font-size:12px;color:#6b7280">PHS GROUP · Xác thực qua Gmail thành công</div>
+            <div style="font-size:12px;color:#6b7280">Trang Trần · Xác thực qua Gmail thành công</div>
           </div>
         </div>
         <div id="sbAuthAlert"></div>
@@ -1247,7 +1247,7 @@
         </div>
 
         <div style="padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2)">
-          <div style="font-weight:700;font-size:13px;margin-bottom:6px">🏢 Danh sách Team PHS GROUP (${teams.length}) · Ngưỡng mẫu cần Quản lý duyệt:</div>
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">🏢 Danh sách Team Trang Trần (${teams.length}) · Ngưỡng mẫu cần Quản lý duyệt:</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${teams.map(t => `<span class="badge badge-neutral" style="font-size:12px;padding:5px 10px">${escHtml(t.name)} (<code>${escHtml(t.code)}</code> · Giới hạn <b>${t.sample_weekly_limit || 3} mẫu/tuần/KOC</b>)</span>`).join('')}
           </div>
@@ -1344,7 +1344,7 @@
           renderAuthOverlay(false);
           await pullAllFromSupabase(false);
           startRealtimePolling();
-          toast('🎉 Tài khoản đã được Admin duyệt! Chào mừng bạn đến PHS GROUP.', 'success');
+          toast('🎉 Tài khoản đã được Admin duyệt! Chào mừng bạn đến với Trang Trần.', 'success');
         } else {
           toast('Tài khoản vẫn đang chờ Admin duyệt. Vui lòng thử lại sau nhé!', 'warning');
         }
@@ -1368,7 +1368,7 @@
       } catch (err) {
         setAuthAlert(err.message, 'danger');
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔐 Đăng nhập PHS GROUP'; }
+        if (btn) { btn.disabled = false; btn.textContent = '🔐 Đăng nhập Trang Trần'; }
       }
     },
     handleSignupSubmit: async (e) => {
@@ -1388,7 +1388,7 @@
           renderAuthOverlay(false);
           await pullAllFromSupabase(true);
           startRealtimePolling();
-          toast('🎉 Đăng ký & kích hoạt Admin PHS GROUP thành công!', 'success');
+          toast('🎉 Đăng ký & kích hoạt Admin Trang Trần thành công!', 'success');
         } else {
           renderAuthOverlay(true);
         }
