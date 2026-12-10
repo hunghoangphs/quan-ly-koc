@@ -20,6 +20,7 @@
   let syncTimer = null;
   let syncInFlight = false;
   let pushTimer = null;
+  let hasPendingPush = false;
   let recoveryTokens = null;
   let lastSnapshotHashes = { kocs: {}, products: {}, contracts: {}, feeAgreements: {}, samples: {}, affiliateOrders: {} };
 
@@ -369,9 +370,10 @@
       oauthStatus: row.oauth_status || 'not_connected',
       syncSource: row.sync_source || 'supabase',
       lastSyncedAt: row.last_synced_at || row.updated_at,
-      tags: Array.isArray(row.tags) ? row.tags : [],
+      tags: Array.isArray(row.tags) ? row.tags.join(', ') : String(row.tags || ''),
       persona: row.persona || {},
-      growth: pc.growth || { gmv: pc.gmv || 0, liveGmv: pc.liveGmv || 0, itemsSold: pc.itemsSold || 0 },
+      partCompass: pc,
+      growth: pc.growth || { prevGmv: Number(pc.gmv || 0), gmv: Number(pc.gmv || 0), liveGmv: Number(pc.liveGmv || 0), itemsSold: Number(pc.itemsSold || 0) },
       topVideos: Array.isArray(row.top_videos) ? row.top_videos : [],
       growthHistory: Array.isArray(row.growth_history) ? row.growth_history : [],
       bio: (row.extra && row.extra.bio) || '',
@@ -490,6 +492,9 @@
       deliveredAt: row.delivered_at || '',
       videosRequired: Number(row.videos_required || 1),
       videosPosted: Number(row.videos_posted || 0),
+      videos: Array.isArray(row.extra && row.extra.videos) ? row.extra.videos : [],
+      qty: Number((row.extra && row.extra.qty) || 1),
+      sentDate: (row.extra && row.extra.sentDate) || (row.shipped_at ? String(row.shipped_at).slice(0, 10) : String(row.created_at || '').slice(0, 10)),
       orders: Number(row.orders_count || 0),
       gmv: Number(row.gmv || 0),
       commission: Number(row.commission || 0),
@@ -522,6 +527,9 @@
 
   async function pullAllFromSupabase(silent) {
     if (!isConfigured() || !RBAC.isApproved() || syncInFlight) return false;
+    if (hasPendingPush) {
+      await pushChangesToSupabase();
+    }
     syncInFlight = true;
     try {
       const role = RBAC.getRole();
@@ -589,8 +597,18 @@
     });
   }
 
+  function isValidUuid(v) {
+    return typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+  }
+
   function toSbKoc(k, prof) {
-    const grp = k.kocGroup === 'care' ? 'care' : 'net';
+    const grp = k.kocGroup === 'net' ? 'net' : 'care';
+    const rawTeam = k.teamId || (grp === 'care' && prof ? prof.team_id : null);
+    const rawOwner = k.ownerId || (isValidUuid(k.staffId) ? k.staffId : null) || (grp === 'care' && prof ? prof.id : null);
+    const tagsArr = Array.isArray(k.tags)
+      ? k.tags.map(t => String(t).trim()).filter(Boolean)
+      : String(k.tags || '').split(',').map(t => t.trim()).filter(Boolean);
+    const pc = Object.assign({}, k.partCompass || {}, { growth: k.growth || {} });
     return {
       id: String(k.id),
       tiktok_handle: k.handle || '',
@@ -599,16 +617,17 @@
       channel_url: k.channelUrl || '',
       platform: k.platform || 'TikTok',
       koc_group: grp,
-      team_id: k.teamId || (grp === 'care' && prof ? prof.team_id : null),
-      owner_id: k.ownerId || (grp === 'care' && prof ? prof.id : null),
+      team_id: isValidUuid(rawTeam) ? rawTeam : null,
+      owner_id: isValidUuid(rawOwner) ? rawOwner : null,
+      legacy_staff_id: !isValidUuid(k.staffId) ? String(k.staffId || '') : '',
       status: k.status || 'active',
       pilot_stage: k.pilotStage || '',
       tier: k.tier || '',
       niche: k.niche || '',
       followers: String(k.followers || ''),
-      follower_count: Number(k.followerCount || 0) || 0,
-      avg_views: Number(k.avgViews || 0) || 0,
-      video_count: Number(k.videoCount || 0) || 0,
+      follower_count: Math.round(Number(k.followerCount || 0) || 0),
+      avg_views: Math.round(Number(k.avgViews || 0) || 0),
+      video_count: Math.round(Number(k.videoCount || 0) || 0),
       rating: Number(k.rating || 0) || 0,
       phone: k.phone || '',
       zalo: k.zalo || '',
@@ -616,11 +635,12 @@
       share_pct: String(k.sharePct || ''),
       fee_end_date: String(k.feeEndDate || ''),
       fee_status: String(k.feeStatus || ''),
-      tags: Array.isArray(k.tags) ? k.tags : [],
+      tags: tagsArr,
       persona: k.persona || {},
-      part_compass: { growth: k.growth || {} },
+      part_compass: pc,
       top_videos: Array.isArray(k.topVideos) ? k.topVideos : [],
       growth_history: Array.isArray(k.growthHistory) ? k.growthHistory : [],
+      extra: { bio: k.bio || '' },
       note: k.note || ''
     };
   }
@@ -661,14 +681,16 @@
   }
 
   function toSbContract(c, prof) {
+    const rawTeam = c.teamId || (prof ? prof.team_id : null);
+    const rawOwner = c.ownerId || (isValidUuid(c.staffId) ? c.staffId : null) || (prof ? prof.id : null);
     return {
       id: String(c.id),
       code: c.code || String(c.id),
       party_name: c.partyName || '',
       party_type: c.partyType || 'koc',
       title: c.title || 'Hợp đồng KOC PHS GROUP',
-      team_id: c.teamId || (prof ? prof.team_id : null),
-      owner_id: c.ownerId || (prof ? prof.id : null),
+      team_id: isValidUuid(rawTeam) ? rawTeam : null,
+      owner_id: isValidUuid(rawOwner) ? rawOwner : null,
       tracking_code: c.trackingCode || '',
       carrier: c.carrier || '',
       sent_at: c.sentAt || null,
@@ -687,6 +709,8 @@
   }
 
   function toSbAssign(s, prof) {
+    const rawTeam = s.teamId || (prof ? prof.team_id : null);
+    const rawOwner = s.ownerId || (isValidUuid(s.staffId) ? s.staffId : null) || (prof ? prof.id : null);
     return {
       id: String(s.id),
       koc_id: String(s.kocId),
@@ -694,8 +718,8 @@
       product_name: s.productName || '',
       product_image: s.imageUrl || '',
       assignment_type: s.assignmentType === 'link_only' ? 'link_only' : 'physical_sample',
-      team_id: s.teamId || (prof ? prof.team_id : null),
-      owner_id: s.ownerId || (prof ? prof.id : null),
+      team_id: isValidUuid(rawTeam) ? rawTeam : null,
+      owner_id: isValidUuid(rawOwner) ? rawOwner : null,
       link_used: s.tapLink || s.productUrl || '',
       link_source: s.tapLink ? 'tap' : (s.linkSource || 'tiktok'),
       tracking_code: s.trackingCode || '',
@@ -706,12 +730,14 @@
       orders_count: Number(s.orders || 0) || 0,
       gmv: Number(s.gmv || 0) || 0,
       commission: Number(s.commission || 0) || 0,
+      extra: { videos: Array.isArray(s.videos) ? s.videos : [], qty: Number(s.qty || 1), sentDate: s.sentDate || '' },
       note: s.note || ''
     };
   }
 
   async function pushChangesToSupabase() {
-    if (!isConfigured() || !RBAC.isApproved() || syncInFlight || !window.db) return;
+    if (!isConfigured() || !RBAC.isApproved() || !window.db) return;
+    hasPendingPush = false;
     const prof = getStoredProfile();
     const mapping = [
       ['kocs', 'kocs', toSbKoc],
@@ -735,6 +761,7 @@
         pushedCount += rows.length;
       } catch (e) {
         console.warn(`[PHS-SB] push ${tbl} skipped/error:`, e.message);
+        toast(`⚠️ Chưa lưu được lên Supabase (${tbl}): ${e.message}`, 'warning');
       }
     }
     if (pushedCount > 0) {
@@ -744,8 +771,9 @@
 
   function schedulePush() {
     if (!isConfigured() || !RBAC.isApproved()) return;
+    hasPendingPush = true;
     if (pushTimer) clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => { pushChangesToSupabase(); }, 1200);
+    pushTimer = setTimeout(() => { pushChangesToSupabase(); }, 350);
   }
 
   async function upsertTable(table, rowObj) {

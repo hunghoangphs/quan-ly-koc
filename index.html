@@ -1548,7 +1548,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=1"></script>
+<script src="./supabase-bridge.js?v=2"></script>
 <script>
 (function() {
   'use strict';
@@ -3683,12 +3683,41 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     renderApp();
   };
 
+  function normSearchVi(s) {
+    return String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/@/g, '')
+      .trim();
+  }
+
+  window.setKocSearchInline = function(val) {
+    ui.kocSearch = val || '';
+    ui.kocPage = 1;
+    renderApp();
+    const el = document.getElementById('kocInlineSearchInput');
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  };
+
+  function matchesKocQuery(koc, qRaw) {
+    const qNorm = normSearchVi(qRaw);
+    if (!qNorm) return true;
+    const st = getStaffById(koc.staffId);
+    const tagsTxt = Array.isArray(koc.tags) ? koc.tags.join(' ') : String(koc.tags || '');
+    const hay = normSearchVi(`${koc.name || ''} ${koc.handle || ''} ${koc.phone || ''} ${koc.zalo || ''} ${koc.niche || ''} ${tagsTxt} ${st ? st.name : ''}`);
+    return hay.includes(qNorm);
+  }
+
   function renderKocsView() {
-    const q = ui.globalSearch.toLowerCase();
+    const rawQ = (ui.kocSearch !== undefined && ui.kocSearch !== '') ? ui.kocSearch : (ui.globalSearch || '');
     const curGroup = ui.kocGroupTab === 'net' ? 'net' : 'care';
     const careKocs = getCareKocs();
     const netKocs = getNetKocs();
     const baseKocs = curGroup === 'net' ? netKocs : careKocs;
+    const otherGroup = curGroup === 'net' ? 'care' : 'net';
+    const otherMatches = rawQ.trim() ? (otherGroup === 'net' ? netKocs : careKocs).filter(k => matchesKocQuery(k, rawQ)).length : 0;
 
     const list = baseKocs.map(k => ({ koc: k, stat: getKocStats(k.id) }))
       .filter(({ koc, stat }) => {
@@ -3698,14 +3727,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         if (ui.kocFilters.progress === 'pending' && stat.videosPending === 0) return false;
         if (ui.kocFilters.progress === 'done' && (stat.videosRequired === 0 || stat.videosPending > 0)) return false;
         if (ui.kocFilters.progress === 'none' && stat.activeOrders > 0) return false;
-        if (q) {
-          const st = getStaffById(koc.staffId);
-          const hay = `${koc.name} ${koc.handle} ${koc.phone || ''} ${koc.niche || ''} ${koc.tags || ''} ${st?.name || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (rawQ.trim() && !matchesKocQuery(koc, rawQ)) return false;
         return true;
       })
-      .sort((a, b) => (b.stat.overdueOrders - a.stat.overdueOrders) || (b.stat.videosPending - a.stat.videosPending) || ((Number(b.koc.growth && b.koc.growth.prevGmv) || 0) - (Number(a.koc.growth && a.koc.growth.prevGmv) || 0)) || a.koc.name.localeCompare(b.koc.name));
+      .sort((a, b) => (b.stat.overdueOrders - a.stat.overdueOrders) || (b.stat.videosPending - a.stat.videosPending) || ((Number(b.koc.growth && b.koc.growth.prevGmv) || 0) - (Number(a.koc.growth && a.koc.growth.prevGmv) || 0)) || String(a.koc.name || '').localeCompare(String(b.koc.name || '')));
 
     const pilotCount = baseKocs.filter(k => k.pilotStage === 'pilot').length;
     const pageSize = 30;
@@ -3742,7 +3767,11 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       `}
 
       <div class="toolbar">
-        <div class="filter-group">
+        <div class="filter-group" style="flex:1;min-width:240px">
+          <input type="text" id="kocInlineSearchInput" class="form-control" style="min-width:220px;max-width:340px;padding:7px 11px;font-size:13px"
+            value="${esc(rawQ)}" placeholder="🔍 Tìm tên KOC, @ID, SĐT, ngành hàng (không dấu ok)..."
+            oninput="setKocSearchInline(this.value)">
+          ${rawQ ? `<button type="button" class="btn btn-xs" onclick="setKocSearchInline('');clearGlobalSearch()">✕ Xóa tìm</button>` : ''}
           <select class="filter-select" onchange="setKocFilter('pilotStage', this.value)">
             <option value="">Mọi giai đoạn triển khai (${baseKocs.length})</option>
             <option value="pilot" ${ui.kocFilters.pilotStage === 'pilot' ? 'selected' : ''}>🧪 Nhóm Chạy thử (Pilot) (${pilotCount})</option>
@@ -3772,6 +3801,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         </div>
       </div>
 
+      ${otherMatches > 0 ? `
+        <div class="card" style="padding:10px 14px;margin-bottom:12px;background:#eff6ff;border-color:#93c5fd;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="font-size:13px;color:#1e40af">💡 Tìm thấy <b>${otherMatches} KOC</b> khớp "<b>${esc(rawQ)}</b>" ở nhóm <b>${otherGroup === 'net' ? 'KOC trong NET' : 'KOC đang chăm sóc'}</b>.</span>
+          <button type="button" class="btn btn-xs btn-primary" onclick="setKocGroupTab('${otherGroup}')">Chuyển sang xem ${otherMatches} KOC →</button>
+        </div>
+      ` : ''}
+
       ${list.length === 0 ? `
         <div class="card">
           <div class="empty-state">
@@ -3794,7 +3830,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
             else if (stat.videosPending > 0) statusBadge = `<span class="badge badge-primary">Còn ${stat.videosPending} video</span>`;
             else if (stat.activeOrders > 0) statusBadge = `<span class="badge badge-success">Hoàn thành tốt</span>`;
 
-            const tags = (koc.tags || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 3);
+            const rawTags = Array.isArray(koc.tags) ? koc.tags : String(koc.tags || '').split(',');
+            const tags = rawTags.map(t => String(t).trim()).filter(Boolean).slice(0, 3);
             const pilotEval = koc.pilotStage === 'pilot' ? evaluatePilotKoc7Days(koc, stat) : null;
             return `
               <div class="koc-card">
@@ -5418,6 +5455,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </select>
         </div>
         <div class="form-group">
+          <label class="form-label">Nhóm KOC <span class="req">*</span></label>
+          <select class="form-control" name="kocGroup">
+            <option value="care" ${(!k && ui.kocGroupTab !== 'net') || (k && isCareKoc(k)) ? 'selected' : ''}>🌟 KOC đang chăm sóc (Team quản lý)</option>
+            <option value="net" ${(!k && ui.kocGroupTab === 'net') || (k && !isCareKoc(k)) ? 'selected' : ''}>🌐 KOC trong NET</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label class="form-label">Nhân sự phụ trách</label>
           <select class="form-control" name="staffId">
             <option value="">— Chưa phân công —</option>
@@ -5499,15 +5543,21 @@ textarea.form-control { resize: vertical; min-height: 76px; }
   window.saveKocForm = function(e, kocId) {
     e.preventDefault();
     const f = e.target;
+    const sess = typeof getActiveSession === 'function' ? getActiveSession() : null;
+    const rawHandle = f.handle.value.trim();
+    const cleanHandle = rawHandle ? (rawHandle.startsWith('@') ? rawHandle : '@' + rawHandle) : '';
     const payload = {
       name: f.name.value.trim(),
-      handle: f.handle.value.trim(),
+      handle: cleanHandle,
       platform: f.platform.value,
+      kocGroup: (f.kocGroup && f.kocGroup.value === 'net') ? 'net' : 'care',
       followers: f.followers.value.trim(),
-      channelUrl: f.channelUrl.value.trim(),
+      channelUrl: f.channelUrl.value.trim() || (cleanHandle && f.platform.value === 'TikTok' ? `https://www.tiktok.com/${cleanHandle}` : ''),
       niche: f.niche.value.trim(),
       tier: f.tier.value,
-      staffId: f.staffId.value,
+      staffId: f.staffId.value || (sess && sess.staffId) || '',
+      ownerId: (sess && sess.provider === 'supabase' && sess.id) ? sess.id : '',
+      teamId: (sess && sess.teamId) ? sess.teamId : '',
       rating: Number(f.rating.value) || 4,
       phone: f.phone.value.trim(),
       zalo: f.phone.value.trim(),
@@ -5531,12 +5581,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     if (kocId) {
       const k = getKocById(kocId);
       if (!k) return;
-      Object.assign(k, payload);
+      Object.assign(k, payload, { updatedAt: new Date().toISOString() });
       showToast(`Đã cập nhật hồ sơ ${k.name}.`, 'success');
     } else {
-      const newKoc = Object.assign({ id: uid('koc'), status: 'active', createdAt: new Date().toISOString() }, payload);
+      const newKoc = Object.assign({ id: uid('koc'), status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, payload);
       db.kocs.unshift(newKoc);
-      showToast(`Đã thêm KOC ${newKoc.name}.`, 'success');
+      ui.kocGroupTab = newKoc.kocGroup;
+      showToast(`✅ Đã thêm KOC ${newKoc.name} (${newKoc.kocGroup === 'care' ? 'KOC đang chăm sóc' : 'KOC trong NET'})!`, 'success');
     }
     saveDB();
     closeModal();
@@ -11599,6 +11650,37 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     };
     let needsAppsScriptAuth = false;
 
+    // 0) Check local PHS GROUP database (98 KOCs + 51 Partner Fee Agreements) first for instant match!
+    const normIn = normHandle(handle);
+    const localKoc = (db.kocs || []).find(k => normHandle(k.handle) === normIn || normSearchVi(k.name) === normSearchVi(rawInput));
+    const localFee = (db.feeAgreements || []).find(f => normHandle(f.handle) === normIn || normSearchVi(f.name) === normSearchVi(rawInput));
+    if (localKoc) {
+      resultProfile.name = localKoc.name || resultProfile.name;
+      resultProfile.handle = localKoc.handle || resultProfile.handle;
+      resultProfile.channelUrl = localKoc.channelUrl || resultProfile.channelUrl;
+      resultProfile.avatarUrl = localKoc.avatarUrl || resultProfile.avatarUrl;
+      resultProfile.followers = localKoc.followers || resultProfile.followers;
+      resultProfile.followerCount = localKoc.followerCount || resultProfile.followerCount;
+      resultProfile.inferredNiche = localKoc.niche || resultProfile.inferredNiche;
+      resultProfile.inferredTier = localKoc.tier || resultProfile.inferredTier;
+      resultProfile.bio = localKoc.bio || resultProfile.bio;
+      resultProfile.oembedVerified = true;
+      resultProfile.publicStatsFetched = Boolean(localKoc.followers || localKoc.avatarUrl);
+      resultProfile.sourceLabel = `Đã có trong hệ thống PHS (${isCareKoc(localKoc) ? 'KOC chăm sóc' : 'KOC trong NET'})`;
+      fieldAccess.name = 'auto';
+      if (localKoc.followers) fieldAccess.followers = 'auto';
+    } else if (localFee) {
+      resultProfile.name = localFee.name || resultProfile.name;
+      resultProfile.handle = localFee.handle || resultProfile.handle;
+      resultProfile.avatarUrl = localFee.avatarUrl || resultProfile.avatarUrl;
+      resultProfile.followers = localFee.followers || resultProfile.followers;
+      resultProfile.inferredNiche = localFee.category || resultProfile.inferredNiche;
+      resultProfile.oembedVerified = true;
+      resultProfile.sourceLabel = `Tìm thấy trong Partner Share % (${localFee.sharePct || ''})`;
+      fieldAccess.name = 'auto';
+      if (localFee.followers) fieldAccess.followers = 'auto';
+    }
+
     // 1) Try Apps Script v3 server-side lookup (if Cloud Sync is connected)
     if (isCloudSyncReady()) {
       try {
@@ -11750,10 +11832,12 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       gmv: gmvVal
     };
 
+    const sess = typeof getActiveSession === 'function' ? getActiveSession() : null;
     const payload = {
       name: f.name.value.trim(),
       handle,
       platform: 'TikTok',
+      kocGroup: 'care',
       channelUrl: f.channelUrl.value.trim() || `https://www.tiktok.com/${handle}`,
       avatarUrl: f.avatarUrl ? f.avatarUrl.value.trim() : '',
       bio: f.bio ? f.bio.value.trim() : '',
@@ -11764,7 +11848,9 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       niche: f.niche.value.trim() || 'Đa ngành',
       tier: f.tier.value || autoTier,
       pilotStage: f.pilotStage.value || 'pilot',
-      staffId: f.staffId.value,
+      staffId: f.staffId.value || (sess && sess.staffId) || '',
+      ownerId: (sess && sess.provider === 'supabase' && sess.id) ? sess.id : '',
+      teamId: (sess && sess.teamId) ? sess.teamId : '',
       phone: f.phone.value.trim(),
       zalo: f.phone.value.trim(),
       rating: 4,
@@ -11786,6 +11872,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
         avgEngagementRate: engVal
       },
       lastSyncedAt: now,
+      updatedAt: now,
       syncSource: (kocConnectState.fetched && kocConnectState.fetched.profile.sourceLabel) || 'TikTok'
     };
 
