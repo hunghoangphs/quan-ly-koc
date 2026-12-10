@@ -3782,8 +3782,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       teamId: me.teamId,
       status: 'active',
       pilotStage: 'pilot',
-      tier: inferTierLocal(f.followers || '').tier || 'Micro',
-      niche: f.category || 'Đa ngành',
+      tier: inferTierLocal(f.followers || '').tier || '',
+      niche: f.category || '',
       followers: f.followers || '',
       rating: 4,
       sharePct: String(f.sharePct || ''),
@@ -4117,8 +4117,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           teamId: targetGroup === 'care_mine' ? me.teamId : '',
           status: 'active',
           pilotStage: 'pilot',
-          tier: inferTierLocal(fol).tier || 'Micro',
-          niche: cat || 'Đa ngành',
+          tier: inferTierLocal(fol).tier || '',
+          niche: cat || '',
           followers: fol,
           rating: 4,
           sharePct: shareStr,
@@ -4333,8 +4333,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px">
                   <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
                     ${pilotStageBadge(koc.pilotStage)}
-                    <span class="tag">${esc(koc.tier || 'Micro')}</span>
-                    <span class="tag">${esc(koc.niche || 'Đa ngành')}</span>
+                    ${koc.tier ? `<span class="tag">${esc(koc.tier)}</span>` : '<span class="tag" style="opacity:.6">Chưa rõ hạng</span>'}
+                    ${koc.niche ? `<span class="tag">${esc(koc.niche)}</span>` : '<span class="tag" style="opacity:.6">Chưa cập nhật ngành</span>'}
                   </div>
                   ${renderStars(koc.rating)}
                 </div>
@@ -4484,8 +4484,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
               <h2 style="margin:0;font-size:18px">${esc(koc.name)}</h2>
               <button type="button" class="badge ${isCareKoc(koc) ? 'badge-success' : 'badge-neutral'}" style="border:none;cursor:pointer" onclick="toggleKocGroup('${esc(koc.id)}')" title="Bấm để chuyển giữa nhóm KOC đang chăm sóc và KOC trong NET">${isCareKoc(koc) ? '🌟 KOC đang chăm sóc' : '🌐 KOC trong NET · Bấm chuyển chăm sóc'}</button>
               ${pilotStageBadge(koc.pilotStage)}
-              <span class="tag">${esc(koc.tier || 'Micro')}</span>
-              <span class="tag">${esc(koc.niche || 'Đa ngành')}</span>
+              ${koc.tier ? `<span class="tag">${esc(koc.tier)}</span>` : '<span class="tag" style="opacity:.6">Chưa rõ hạng</span>'}
+              ${koc.niche ? `<span class="tag">${esc(koc.niche)}</span>` : '<span class="tag" style="opacity:.6">Chưa cập nhật ngành</span>'}
             </div>
             <div style="font-size:13px;color:var(--text-3);margin-top:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span>${esc(koc.handle)} (${esc(koc.platform)}${koc.followers ? ' · ' + esc(koc.followers) : ''})</span>
@@ -5930,13 +5930,14 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           <input class="form-control" name="channelUrl" value="${esc(k ? k.channelUrl : '')}" placeholder="https://www.tiktok.com/@...">
         </div>
         <div class="form-group">
-          <label class="form-label">Ngách nội dung</label>
-          <input class="form-control" name="niche" value="${esc(k ? k.niche : 'Mỹ phẩm')}" placeholder="Mỹ phẩm, Gia dụng, Mẹ & Bé...">
+          <label class="form-label">Ngành hàng / Định hướng kênh (theo TikTok)</label>
+          <input class="form-control" name="niche" value="${esc(k ? (k.niche || '') : '')}" placeholder="Nhập đúng ngành hàng trên TikTok (VD: Thời trang nữ, Mỹ phẩm...)">
         </div>
         <div class="form-group">
-          <label class="form-label">Hạng KOC</label>
+          <label class="form-label">Hạng KOC (theo Follower thực tế)</label>
           <select class="form-control" name="tier">
-            ${['Nano', 'Micro', 'Mid', 'Macro'].map(t => `<option value="${t}" ${(!k && t === 'Micro') || (k && k.tier === t) ? 'selected' : ''}>${t}</option>`).join('')}
+            <option value="" ${!k || !k.tier ? 'selected' : ''}>— Chưa rõ (tự tính khi có Follower) —</option>
+            ${['Nano', 'Micro', 'Mid', 'Macro'].map(t => `<option value="${t}" ${k && k.tier === t ? 'selected' : ''}>${t}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -6039,7 +6040,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       followers: f.followers.value.trim(),
       channelUrl: f.channelUrl.value.trim() || (cleanHandle && f.platform.value === 'TikTok' ? `https://www.tiktok.com/${cleanHandle}` : ''),
       niche: f.niche.value.trim(),
-      tier: f.tier.value,
+      tier: f.tier.value || inferTierLocal(f.followers.value.trim()).tier || '',
       staffId: f.staffId.value || (sess && sess.staffId) || '',
       ownerId: (sess && sess.provider === 'supabase' && sess.id) ? sess.id : '',
       teamId: (sess && sess.teamId) ? sess.teamId : '',
@@ -12250,15 +12251,8 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   }
 
   function inferKocNicheLocal(text) {
-    const s = String(text || '').toLowerCase();
-    if (/skincare|mỹ phẩm|my pham|beauty|makeup|làm đẹp|son|kem/.test(s)) return 'Mỹ phẩm';
-    if (/fashion|thời trang|thoi trang|outfit|ootd|váy|áo/.test(s)) return 'Thời trang';
-    if (/gia dụng|gia dung|home|decor|nhà cửa|bếp/.test(s)) return 'Gia dụng';
-    if (/mẹ|bé|bỉm|baby|mom/.test(s)) return 'Mẹ & Bé';
-    if (/food|đồ ăn|ăn vặt|nấu ăn|ẩm thực|mukbang/.test(s)) return 'Đồ ăn';
-    if (/tech|công nghệ|điện tử|phụ kiện|setup/.test(s)) return 'Công nghệ';
-    if (/sức khỏe|gym|fitness|eat clean|giảm cân/.test(s)) return 'Sức khỏe';
-    return 'Đời sống';
+    // Khong tu doan / khong bia nganh hang khi chua co du lieu that tu TikTok hoac Partner
+    return '';
   }
 
   function inferTierLocal(followersStrOrNum) {
@@ -12274,9 +12268,10 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
         else if (m[2] === 'B') n *= 1000000000;
       }
     }
+    if (!n || n <= 0) return { tier: '', count: 0 };
     if (n >= 500000) return { tier: 'Macro', count: Math.round(n) };
     if (n >= 100000) return { tier: 'Mid', count: Math.round(n) };
-    if (n >= 10000) return { tier: 'Micro', count: Math.round(n) };
+    if (n >= 30000) return { tier: 'Micro', count: Math.round(n) };
     return { tier: 'Nano', count: Math.round(n) };
   }
 
@@ -12343,7 +12338,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       videoCount: null,
       verified: false,
       inferredNiche: inferKocNicheLocal(handle),
-      inferredTier: 'Micro',
+      inferredTier: '',
       oembedVerified: false,
       publicStatsFetched: false,
       fetchedAt: new Date().toISOString(),
@@ -12557,8 +12552,8 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       followerCount: fCount || null,
       heartCount: heartVal,
       videoCount: videoVal,
-      niche: f.niche.value.trim() || 'Đa ngành',
-      tier: f.tier.value || autoTier,
+      niche: f.niche.value.trim(),
+      tier: f.tier.value || autoTier || '',
       pilotStage: f.pilotStage.value || 'pilot',
       staffId: f.staffId.value || (sess && sess.staffId) || '',
       ownerId: (sess && sess.provider === 'supabase' && sess.id) ? sess.id : '',
