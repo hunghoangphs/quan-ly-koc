@@ -11,6 +11,15 @@
   'use strict';
 
   const RECENT_KEY = 'tt_koc_discovery_recent_v1';
+  const LIVE_API_KEY_STORAGE = 'tt_koc_live_api_cfg_v1';
+
+  function getLiveApiCfg() {
+    try { return JSON.parse(localStorage.getItem(LIVE_API_KEY_STORAGE) || '{}') || {}; }
+    catch (_) { return {}; }
+  }
+  function saveLiveApiCfg(obj) {
+    try { localStorage.setItem(LIVE_API_KEY_STORAGE, JSON.stringify(obj || {})); } catch (_) {}
+  }
 
   const state = {
     query: '',
@@ -296,22 +305,35 @@
       syncSource: 'Chưa kết nối API ngoài (Tra cứu ID trực tiếp)'
     };
 
-    // Tier 2 & 3: Supabase Edge Function `koc-live-lookup` (TikTok Display API / Legal Provider API)
+    // Tier 2 & 3: Supabase Edge Function `koc-live-lookup` (SearchAPI.io / Apify / TikTok Display API / Legal Provider)
+    let needsApiKey = false;
+    let lookupErrors = [];
     if (window.PHS_SB && window.PHS_SB.isConfigured()) {
       try {
         const cfg = window.PHS_SB.getConfig();
+        const localApi = getLiveApiCfg();
         const resp = await fetch(`${cfg.url}/functions/v1/koc-live-lookup`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'apikey': cfg.anonKey },
-          body: JSON.stringify({ input: cleanH })
+          body: JSON.stringify({
+            input: cleanH,
+            searchApiKey: localApi.searchApiKey || '',
+            apifyToken: localApi.apifyToken || '',
+            providerEndpoint: localApi.providerEndpoint || '',
+            providerApiKey: localApi.providerApiKey || '',
+            providerHost: localApi.providerHost || ''
+          })
         });
         if (resp.ok) {
           const j = await resp.json();
+          if (j && j.needsApiKey) needsApiKey = true;
+          if (j && Array.isArray(j.errors) && j.errors.length) lookupErrors = j.errors;
           if (j && j.ok && j.foundLive && j.profile) {
             const pr = j.profile;
             live = Object.assign(live, {
               name: pr.name || live.name,
               handle: pr.handle || live.handle,
+              channelId: pr.channelId || '',
               avatarUrl: pr.avatarUrl || '',
               bio: pr.bio || '',
               accountCreatedAt: pr.accountCreatedAt || '',
@@ -320,12 +342,19 @@
               tier: pr.tier || '',
               heartCount: pr.heartCount || 0,
               videoCount: pr.videoCount || 0,
-              syncSource: (Array.isArray(pr.sources) && pr.sources.join(' + ')) || 'Supabase Edge API'
+              avgViews: pr.avgViews || 0,
+              growth: { avgViews: pr.avgViews || 0, avgEngagementRate: pr.engagementRate ?? null },
+              topVideos: Array.isArray(pr.topVideos) ? pr.topVideos : [],
+              syncSource: pr.source || 'TikTok Live (Supabase Edge Function)'
             });
           }
         }
-      } catch (_) {}
+      } catch (err) {
+        lookupErrors.push(String(err.message || err));
+      }
     }
+    live._needsApiKey = needsApiKey;
+    live._lookupErrors = lookupErrors;
 
     // Tier 4: Official TikTok oEmbed (works cleanly when user pastes a TikTok video link)
     if (input.includes('/video/')) {
@@ -539,6 +568,21 @@ Hãy trả lời ngắn gọn, sắc bén đúng 8 mục sau bằng tiếng Vi�
     return `
       <div class="card" style="padding:18px;margin-bottom:16px;border:2px solid var(--primary)">
         <!-- Preview Header -->
+        ${p.rawKoc && p.rawKoc._needsApiKey ? `
+          <div style="padding:11px 13px;border-radius:10px;background:#fffbeb;border:1.5px solid #f59e0b;margin-bottom:14px;font-size:12.5px;color:#92400e;line-height:1.55;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <div>
+              <b>⚡ Kênh ${esc(p.handle)} chưa có trong kho nội bộ — cần gắn 1 API Key miễn phí để lấy dữ liệu trực tiếp từ <code>tiktok.com</code>:</b><br>
+              Chỉ mất 30 giây lấy key miễn phí tại <a href="https://www.searchapi.io/" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8;font-weight:700">searchapi.io (100 lượt miễn phí, không cần thẻ)</a> hoặc <a href="https://console.apify.com/" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8;font-weight:700">apify.com ($5 miễn phí/tháng)</a> rồi dán vào nút <b>⚙️ Gắn API Tìm TikTok Live</b>.
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn btn-xs btn-primary" onclick="window.PHS_KOC_DISCOVERY.openLiveApiModal()">⚙️ Gắn API Tìm TikTok Live</button>
+              ${p.channelUrl ? `<a href="${esc(p.channelUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">🌐 Mở kênh trên TikTok.com ↗</a>` : ''}
+            </div>
+          </div>` : ''}
+        ${p.rawKoc && Array.isArray(p.rawKoc._lookupErrors) && p.rawKoc._lookupErrors.length ? `
+          <div style="padding:9px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;margin-bottom:12px;font-size:12px;color:#991b1b">
+            ⚠️ Lỗi gọi API trực tiếp: ${esc(p.rawKoc._lookupErrors.join(' · '))}
+          </div>` : ''}
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--border);margin-bottom:14px">
           <div style="display:flex;gap:14px;align-items:center;min-width:240px;flex:1">
             ${avatarHtml}
@@ -559,6 +603,9 @@ Hãy trả lời ngắn gọn, sắc bén đúng 8 mục sau bằng tiếng Vi�
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn btn-sm" style="background:#fff7ed;color:#c2410c;border-color:#fdba74;font-weight:700" onclick="window.PHS_KOC_DISCOVERY.openPartnerMergeModal('${esc(p.id)}')" title="Gộp thêm GMV, Doanh thu Live, Giới tính, Độ tuổi từ TikTok Shop Partner Center">
+              🟠 Gộp dữ liệu Partner
+            </button>
             <button type="button" class="btn btn-primary" onclick="window.PHS_KOC_DISCOVERY.openAddKocModal('${esc(p.id)}')">
               ${p.inSystem ? '🔄 Cập nhật định kỳ / Phân công' : '➕ THÊM KOC VÀO HỆ THỐNG'}
             </button>
@@ -719,15 +766,21 @@ Hãy trả lời ngắn gọn, sắc bén đúng 8 mục sau bằng tiếng Vi�
       <div class="card" style="padding:16px;margin-bottom:14px;background:linear-gradient(135deg,#111827 0%,#1f2937 100%);color:#fff;border:none">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <div>
-            <div style="font-size:17px;font-weight:800">🔍 Tìm kiếm &amp; Khám phá KOC Trực tiếp (Theo ID TikTok)</div>
-            <div style="font-size:12.5px;color:#d1d5db">Nhập <code>@username</code>, ID kênh, link kênh hoặc từ khóa → Xem trước hồ sơ 5 phần A–E + AI phân tích 8 tiêu chí → Bấm <b>+ THÊM KOC</b></div>
+            <div style="font-size:17px;font-weight:800">🔍 Tìm kiếm &amp; Khám phá KOC Trực tiếp (Kết hợp TikTok.com + Partner Center)</div>
+            <div style="font-size:12.5px;color:#d1d5db">Kết hợp <b>TikTok.com</b> (Avatar, Bio, Follower, Video) + <b>Partner Center</b> (GMV, Live, SP bán, Nhân khẩu học, Share %) → AI phân tích 8 tiêu chí → <b>+ THÊM KOC</b></div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-xs" style="background:#10b981;color:#fff;border-color:#10b981;font-weight:700" onclick="window.PHS_KOC_DISCOVERY.openLiveApiModal()">
+              ⚙️ Gắn API TikTok Live${(getLiveApiCfg().searchApiKey || getLiveApiCfg().apifyToken || getLiveApiCfg().providerApiKey) ? ' ✓' : ''}
+            </button>
+            <a href="https://partner.tiktokshop.com/affiliate-cmp/creator-marketplace" target="_blank" rel="noopener noreferrer" class="btn btn-xs" style="background:#ea580c;color:#fff;border-color:#ea580c;font-weight:700">
+              🟠 Tìm KOC trên Partner ↗
+            </a>
             <button type="button" class="btn btn-xs" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)" onclick="window.PHS_KOC_DISCOVERY.toggleBatchMode()">
               ${state.batchMode ? '✕ Đóng tìm nhiều ID' : '📋 Tìm nhiều KOC liên tiếp'}
             </button>
             <button type="button" class="btn btn-xs" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)" onclick="window.PHS_KOC_DISCOVERY.toggleApiGuide()">
-              🔌 Nguồn dữ liệu &amp; Cấp quyền API
+              🔌 Nguồn dữ liệu &amp; API
             </button>
           </div>
         </div>
@@ -740,6 +793,7 @@ Hãy trả lời ngắn gọn, sắc bén đúng 8 mục sau bằng tiếng Vi�
           <button type="submit" class="btn btn-primary" style="background:#dc2626;border-color:#dc2626;padding:10px 18px;font-weight:800" ${state.loading ? 'disabled' : ''}>
             ${state.loading ? '⏳ Đang tra cứu...' : '🔍 Tìm & Xem hồ sơ'}
           </button>
+          ${state.query ? `<a href="${esc(parseHandle(state.query) ? 'https://www.tiktok.com/' + parseHandle(state.query) : 'https://www.tiktok.com/search/user?q=' + encodeURIComponent(state.query))}" target="_blank" rel="noopener noreferrer" class="btn" style="background:#2563eb;color:#fff;border-color:#2563eb;font-weight:700">🌐 Mở trên TikTok.com ↗</a>` : ''}
           ${state.query ? `<button type="button" class="btn" style="background:#374151;color:#fff;border-color:#4b5563" onclick="window.PHS_KOC_DISCOVERY.clearSearch()">Xóa</button>` : ''}
         </form>
 
@@ -1141,6 +1195,166 @@ Hãy trả lời ngắn gọn, sắc bén đúng 8 mục sau bằng tiếng Vi�
       if (p) runGeminiDeepAnalysis(p);
     },
     openAddKocModal,
-    submitAddKoc
+    submitAddKoc,
+    openPartnerMergeModal: (profileId) => {
+      const p = findProfileById(profileId);
+      if (!p || typeof window.openModal !== 'function') return;
+      const body = `
+        <div style="padding:10px 12px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;font-size:12.5px;color:#9a3412;line-height:1.55;margin-bottom:12px">
+          <b>🟠 Kết hợp dữ liệu từ TikTok Shop Partner Center cho ${esc(p.name)} (${esc(p.handle)}):</b><br>
+          1. Mở <a href="https://partner.tiktokshop.com/affiliate-cmp/creator-marketplace" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:#c2410c">Partner Center → Tìm nhà sáng tạo ↗</a> (hoặc La bàn dữ liệu PART), tìm <code>${esc(p.handle)}</code>.<br>
+          2. Bôi đen copy thông tin từ trang Partner dán vào ô bên dưới (hoặc nhập nhanh các chỉ số thật) → App tự gộp <b>TikTok.com + Partner Center</b> đủ 5 phần A–E!
+        </div>
+        <form id="partnerMergeSingleForm" class="form-grid" onsubmit="window.PHS_KOC_DISCOVERY.submitPartnerMerge(event, '${esc(p.id)}')">
+          <div class="form-group full">
+            <label class="form-label">Dán nhanh thông tin copy từ Partner Center (tự bóc GMV, Live, SP bán, Giới tính, Độ tuổi, ER%)</label>
+            <textarea class="form-control" name="pastePartner" rows="4" placeholder="Dán nguyên đoạn copy từ trang chi tiết KOC trên partner.tiktokshop.com..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">GMV Partner (VNĐ)</label>
+            <input type="number" min="0" class="form-control num" name="gmv" value="${p.gmv || ''}" placeholder="VD: 150000000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Doanh thu Livestream (VNĐ)</label>
+            <input type="number" min="0" class="form-control num" name="liveGmv" value="${p.liveGmv || ''}" placeholder="VD: 80000000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Số SP đã bán</label>
+            <input type="number" min="0" class="form-control num" name="itemsSold" value="${p.itemsSold || ''}" placeholder="VD: 1200">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Lượt xem TB video</label>
+            <input type="number" min="0" class="form-control num" name="avgViews" value="${p.avgViews || ''}" placeholder="VD: 15000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Giới tính người xem (Partner)</label>
+            <input class="form-control" name="genderSplit" value="${esc(p.genderSplit)}" placeholder="VD: Nữ 82% · Nam 18%">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Độ tuổi người xem (Partner)</label>
+            <input class="form-control" name="ageRange" value="${esc(p.ageRange)}" placeholder="VD: 25–34 tuổi (58%)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Khu vực chính</label>
+            <input class="form-control" name="region" value="${esc(p.region)}" placeholder="VD: TP.HCM, Hà Nội">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ngành hàng chính (Partner)</label>
+            <input class="form-control" name="niche" value="${esc(p.niche)}" placeholder="VD: Thời trang nữ, Mỹ phẩm...">
+          </div>
+        </form>`;
+      const foot = `
+        <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+        <button type="submit" form="partnerMergeSingleForm" class="btn btn-primary">🔀 Gộp TikTok + Partner Center</button>`;
+      window.openModal(`🟠 Gộp dữ liệu Partner Center — ${p.name}`, body, foot, true);
+    },
+    submitPartnerMerge: (e, profileId) => {
+      e.preventDefault();
+      const p = findProfileById(profileId);
+      if (!p) return;
+      const f = e.target;
+      const txt = String(f.pastePartner.value || '');
+
+      const parseNumTxt = (re) => {
+        const m = txt.match(re);
+        if (!m || !m[1]) return 0;
+        const s = m[1].replace(/[₫đ,\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '');
+        const mm = s.match(/([\d.]+)\s*(b|t|ty|m|tr|k)?/i);
+        if (!mm) return 0;
+        let n = parseFloat(mm[1]) || 0;
+        const u = (mm[2] || '').toLowerCase();
+        if (u === 'b' || u === 't' || u === 'ty') n *= 1e9;
+        else if (u === 'm' || u === 'tr') n *= 1e6;
+        else if (u === 'k') n *= 1e3;
+        return Math.round(n);
+      };
+
+      const gmv = f.gmv.value !== '' ? Number(f.gmv.value) : (parseNumTxt(/gmv[^\d]{0,16}([\d.,]+\s*(?:[bmk]|tr|ty|t)?)/i) || p.gmv || 0);
+      const liveGmv = f.liveGmv.value !== '' ? Number(f.liveGmv.value) : (parseNumTxt(/live\s*gmv[^\d]{0,16}([\d.,]+\s*(?:[bmk]|tr|ty|t)?)/i) || p.liveGmv || 0);
+      const itemsSold = f.itemsSold.value !== '' ? Number(f.itemsSold.value) : (parseNumTxt(/(?:items?\s*sold|units?\s*sold|sản phẩm đã bán|sp bán)[^\d]{0,16}([\d.,]+\s*[kmb]?)/i) || p.itemsSold || 0);
+      const avgViews = f.avgViews.value !== '' ? Number(f.avgViews.value) : (parseNumTxt(/(?:avg\.?\s*views?|lượt xem trung bình)[^\d]{0,16}([\d.,]+\s*[kmb]?)/i) || p.avgViews || 0);
+      const erMatch = txt.match(/(?:engagement\s*rate|tỷ lệ tương tác)[^\d]{0,12}(\d+(?:[.,]\d+)?)\s*%/i);
+      const erVal = erMatch ? parseFloat(erMatch[1].replace(',', '.')) : p.engagementRate;
+      const genderMatch = txt.match(/(?:nữ|female)[^\d]{0,8}(\d{1,3}(?:\.\d+)?%)/i);
+      const genderSplit = f.genderSplit.value.trim() || (genderMatch ? `Nữ ${genderMatch[1]}` : p.genderSplit);
+      const ageMatch = txt.match(/(18\s*[-–]\s*24|25\s*[-–]\s*34|35\s*[-–]\s*44|35\+)[^\n]{0,20}/i);
+      const ageRange = f.ageRange.value.trim() || (ageMatch ? ageMatch[0].trim() : p.ageRange);
+      const region = f.region.value.trim() || p.region;
+      const niche = f.niche.value.trim() || p.niche;
+      const now = new Date().toISOString();
+
+      const targetObj = p.inSystem && window.db
+        ? (window.db.kocs || []).find(k => k.id === p.id)
+        : (state.liveCandidate && state.liveCandidate.id === p.id ? state.liveCandidate.rawKoc : null);
+
+      if (targetObj) {
+        targetObj.niche = niche || targetObj.niche || '';
+        targetObj.avgViews = avgViews || targetObj.avgViews || 0;
+        targetObj.persona = Object.assign({}, targetObj.persona || {}, { genderSplit, ageRange, region });
+        targetObj.partCompass = Object.assign({}, targetObj.partCompass || {}, { gmv, liveGmv, itemsSold, updatedAt: now });
+        targetObj.growth = Object.assign({}, targetObj.growth || {}, { prevGmv: gmv, gmv, liveGmv, itemsSold, avgViews, avgEngagementRate: erVal });
+        targetObj.syncSource = 'TikTok.com + TikTok Shop Partner Center';
+        targetObj.updatedAt = now;
+        if (p.inSystem && typeof window.saveDB === 'function') window.saveDB();
+        else state.liveCandidate = buildUnifiedProfile(targetObj, null);
+      }
+
+      if (typeof window.closeModal === 'function') window.closeModal();
+      if (typeof window.showToast === 'function') window.showToast(`✅ Đã gộp dữ liệu TikTok.com + Partner Center cho ${p.name}!`, 'success');
+      if (typeof window.renderApp === 'function') window.renderApp();
+    },
+    openLiveApiModal: () => {
+      if (typeof window.openModal !== 'function') return;
+      const c = getLiveApiCfg();
+      const body = `
+        <div style="padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #6ee7b7;font-size:12.5px;color:#065f46;line-height:1.55;margin-bottom:12px">
+          <b>⚡ Cách kích hoạt tìm trực tiếp BẤT KỲ <code>@username</code> nào trên <code>tiktok.com</code> trong 30 giây (Miễn phí):</b><br>
+          • <b>Lựa chọn 1 (Nhanh nhất):</b> Vào <a href="https://www.searchapi.io/" target="_blank" rel="noopener noreferrer" style="font-weight:700">searchapi.io</a> → đăng nhập Google (miễn phí <b>100 lượt</b>, không cần thẻ) → copy <b>API Key</b> dán vào ô 1.<br>
+          • <b>Lựa chọn 2 (Miễn phí hàng tháng):</b> Vào <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer" style="font-weight:700">console.apify.com</a> (tặng <b>$5/tháng</b> miễn phí mãi mãi) → copy <b>Personal API Token</b> dán vào ô 2.
+        </div>
+        <form id="kocLiveApiCfgForm" class="form-grid" onsubmit="window.PHS_KOC_DISCOVERY.saveLiveApiForm(event)">
+          <div class="form-group full">
+            <label class="form-label">1. SearchAPI.io API Key (Ưu tiên 1 — nhanh 1 giây)</label>
+            <input type="password" class="form-control" name="searchApiKey" value="${esc(c.searchApiKey || '')}" placeholder="Dán SearchAPI Key...">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">2. Apify API Token (Ưu tiên 2 — $5/tháng miễn phí)</label>
+            <input type="password" class="form-control" name="apifyToken" value="${esc(c.apifyToken || '')}" placeholder="apify_api_...">
+          </div>
+          <div class="form-group full" style="border-top:1px solid var(--border);padding-top:10px;margin-top:4px">
+            <label class="form-label">3. Hoặc API nhà cung cấp khác (RapidAPI / EnsembleData / EchoTik)</label>
+            <input class="form-control" name="providerEndpoint" value="${esc(c.providerEndpoint || '')}" placeholder="https://.../user/info?username={username}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Provider API Key</label>
+            <input type="password" class="form-control" name="providerApiKey" value="${esc(c.providerApiKey || '')}" placeholder="API Key...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">X-RapidAPI-Host (nếu dùng RapidAPI)</label>
+            <input class="form-control" name="providerHost" value="${esc(c.providerHost || '')}" placeholder="tiktok-api23.p.rapidapi.com">
+          </div>
+        </form>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:8px">
+          🛡️ Khóa chỉ lưu cục bộ trên máy bạn (và gọi qua Supabase Edge Function <code>koc-live-lookup</code>), tuyệt đối không đưa lên GitHub. Để dùng chung cho cả team 15–35 nhân sự, Admin dán key vào <b>Supabase → Edge Functions → Secrets</b> (<code>SEARCHAPI_KEY</code> hoặc <code>APIFY_TOKEN</code>).
+        </div>`;
+      const foot = `
+        <button type="button" class="btn" onclick="closeModal()">Đóng</button>
+        <button type="submit" form="kocLiveApiCfgForm" class="btn btn-primary">💾 Lưu &amp; Kích hoạt tìm TikTok Live</button>`;
+      window.openModal('⚙️ Cấu hình API Tìm kiếm KOC Trực tiếp từ TikTok.com', body, foot, true);
+    },
+    saveLiveApiForm: (e) => {
+      e.preventDefault();
+      const f = e.target;
+      saveLiveApiCfg({
+        searchApiKey: f.searchApiKey.value.trim(),
+        apifyToken: f.apifyToken.value.trim(),
+        providerEndpoint: f.providerEndpoint.value.trim(),
+        providerApiKey: f.providerApiKey.value.trim(),
+        providerHost: f.providerHost.value.trim()
+      });
+      if (typeof window.closeModal === 'function') window.closeModal();
+      if (typeof window.showToast === 'function') window.showToast('✅ Đã lưu cấu hình API tìm TikTok Live! Hãy gõ bất kỳ @username nào để thử ngay.', 'success');
+      if (typeof window.renderApp === 'function') window.renderApp();
+    }
   };
 })();
