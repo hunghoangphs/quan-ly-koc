@@ -1549,6 +1549,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="./supabase-bridge.js?v=5"></script>
+<script src="./koc-discovery.js?v=1"></script>
 <script>
 (function() {
   'use strict';
@@ -2553,6 +2554,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     { id: 'dashboard', views: ['dashboard', 'report10', 'alerts', 'audit'], label: 'Tổng quan & Báo cáo', short: 'Tổng quan', icon: 'dashboard', sub: 'Chỉ thống kê nhóm KOC đang chăm sóc · 5 hành động ngày, báo cáo 10:00 & xuất Excel' },
     { id: 'trends', views: ['trends', 'tap', 'products', 'tiktok_api'], label: 'Sản phẩm & Link TAP', short: 'Sản phẩm', icon: 'sparkles', sub: 'Tìm SP hot TikTok/Partner → Kho SP tra mã Product ID/SKU → Link TAP (UT1) & TikTok Open API' },
     { id: 'samples', views: ['samples', 'aff_orders', 'sourcing'], label: 'Đơn mẫu & Đơn Affiliate', short: 'Đơn hàng', icon: 'box', sub: 'Chỉ theo dõi KOC đang chăm sóc · Giao mẫu 3 trường, Đơn Affiliate kèm SP đầy đủ & vận đơn' },
+    { id: 'koc_discovery', views: ['koc_discovery'], label: 'Tìm kiếm KOC trực tiếp', short: 'Tìm KOC', icon: 'search', sub: 'Tìm trực tiếp bằng TikTok ID (@username) · Xem trước hồ sơ 5 phần A–E, AI phân tích 8 tiêu chí & lọc 9 điều kiện' },
     { id: 'kocs', views: ['kocs', 'koc_connect'], label: 'KOC & Chân dung', short: 'KOC', icon: 'users', sub: 'Tách 2 nhóm: KOC đang chăm sóc (cấp quyền PART GMV) & KOC trong NET · Pilot 7 ngày' },
     { id: 'analytics', views: ['analytics'], label: 'PART · La bàn dữ liệu', short: 'La bàn', icon: 'flame', sub: 'Chỉ KOC đang chăm sóc: Doanh thu/GMV, Livestream, Số SP bán ra & Đánh giá tăng trưởng' },
     { id: 'content_ai', views: ['content_ai'], label: 'AI Nội dung Video', short: 'AI Video', icon: 'video', sub: 'Gemini AI & Bộ công thức tạo Hook, kịch bản theo giọng KOC, góc quay & 4 hướng video' },
@@ -2757,6 +2759,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     else if (ui.view === 'aff_orders') root.innerHTML = sub + (typeof renderAffiliateOrdersView === 'function' ? renderAffiliateOrdersView() : '');
     else if (ui.view === 'shops' || ui.view === 'contracts') root.innerHTML = sub + renderContractsView();
     else if (ui.view === 'content_ai') root.innerHTML = renderContentAiView();
+    else if (ui.view === 'koc_discovery') root.innerHTML = (window.PHS_KOC_DISCOVERY ? window.PHS_KOC_DISCOVERY.renderView() : '');
     else if (ui.view === 'koc_connect') root.innerHTML = sub + renderKocConnectView();
     else if (ui.view === 'kocs') root.innerHTML = sub + renderKocsView();
     else if (ui.view === 'products') root.innerHTML = sub + renderProductsView();
@@ -4268,6 +4271,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </select>
         </div>
         <div class="filter-group">
+          <button class="btn btn-sm btn-primary" style="background:#dc2626;border-color:#dc2626" onclick="setView('koc_discovery')" title="Mở công cụ tìm kiếm KOC trực tiếp theo ID TikTok, xem trước hồ sơ A–E &amp; AI phân tích">${ico('search', 14)} Tìm kiếm KOC trực tiếp</button>
           <button class="btn btn-sm btn-warning" onclick="openBulkClaimKocsModal()" title="Chọn nhanh 1 hoặc nhiều KOC từ NET / Partner Share % / Chưa gán đưa về danh sách chăm sóc của tôi">✋ Lấy KOC về mình</button>
           <button class="btn btn-sm btn-primary" onclick="openPartnerFullSyncModal()" title="Tải file CSV/Excel hoặc dán toàn bộ danh sách từ TikTok Shop Partner Center">📥 Đồng bộ 100% Partner</button>
           <button class="btn btn-sm" style="background:var(--success-soft);color:var(--success);border-color:var(--success-border)" onclick="syncFromChamKocSheet()" title="Đọc live &amp; gộp KOC, Hợp đồng mới nhất từ Google Sheet chăm KOC">${ico('sheet', 14)} Đồng bộ file chăm KOC</button>
