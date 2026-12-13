@@ -1548,8 +1548,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=5"></script>
+<script src="./supabase-bridge.js?v=6"></script>
 <script src="./koc-discovery.js?v=2"></script>
+<script src="./shop-storefront.js?v=3"></script>
 <script>
 (function() {
   'use strict';
@@ -2552,6 +2553,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
      ========================================================================= */
   const NAV_ITEMS = [
     { id: 'dashboard', views: ['dashboard', 'report10', 'alerts', 'audit'], label: 'Tổng quan & Báo cáo', short: 'Tổng quan', icon: 'dashboard', sub: 'Chỉ thống kê nhóm KOC đang chăm sóc · 5 hành động ngày, báo cáo 10:00 & xuất Excel' },
+    { id: 'storefront', views: ['storefront'], label: 'Cửa hàng', short: 'Cửa hàng', icon: 'box', sub: 'Tìm kiếm & khám phá sản phẩm kiểu TikTok Shop · Ưu tiên Link TAP, lọc Affiliate >10% & Ads >3%, AI gợi ý KOC' },
     { id: 'trends', views: ['trends', 'tap', 'products', 'tiktok_api'], label: 'Sản phẩm & Link TAP', short: 'Sản phẩm', icon: 'sparkles', sub: 'Tìm SP hot TikTok/Partner → Kho SP tra mã Product ID/SKU → Link TAP (UT1) & TikTok Open API' },
     { id: 'samples', views: ['samples', 'aff_orders', 'sourcing'], label: 'Đơn mẫu & Đơn Affiliate', short: 'Đơn hàng', icon: 'box', sub: 'Chỉ theo dõi KOC đang chăm sóc · Giao mẫu 3 trường, Đơn Affiliate kèm SP đầy đủ & vận đơn' },
     { id: 'koc_discovery', views: ['koc_discovery'], label: 'Tìm kiếm KOC trực tiếp', short: 'Tìm KOC', icon: 'search', sub: 'Tìm trực tiếp bằng TikTok ID (@username) · Xem trước hồ sơ 5 phần A–E, AI phân tích 8 tiêu chí & lọc 9 điều kiện' },
@@ -2751,6 +2753,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     else if (ui.view === 'audit') root.innerHTML = sub + (typeof renderAuditLogView === 'function' ? renderAuditLogView() : '');
     else if (ui.view === 'alerts') root.innerHTML = sub + renderAlertsView();
     else if (ui.view === 'analytics') root.innerHTML = renderAnalyticsGrowthView();
+    else if (ui.view === 'storefront') root.innerHTML = (window.PHS_STORE ? window.PHS_STORE.renderView() : '');
     else if (ui.view === 'trends') root.innerHTML = sub + renderTrendsView();
     else if (ui.view === 'tap') root.innerHTML = sub + renderTapCatalogView();
     else if (ui.view === 'tiktok_api') root.innerHTML = sub + (typeof renderTikTokOpenApiView === 'function' ? renderTikTokOpenApiView() : '');
@@ -6749,6 +6752,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         if (data && Array.isArray(data.items)) {
           remoteTrendFeed = data;
           db.cachedTrendFeed = data;
+          window._loadedTrendsFeed = data.items;
           saveDB(true);
           if (manual) showToast(`Đã tải bản cập nhật mới nhất (${data.items.length} sản phẩm xu hướng).`, 'success');
         }
@@ -15040,6 +15044,8 @@ Trả về DUY NHẤT JSON hợp lệ (không markdown, không giải thích th�
   window.showToast = showToast;
   window.openModal = openModal;
   window.closeModal = closeModal;
+  window.callTapApi = callTapApi;
+  if (db.cachedTrendFeed && Array.isArray(db.cachedTrendFeed.items)) window._loadedTrendsFeed = db.cachedTrendFeed.items;
 
   applyTheme();
   handleMagicSyncHash();

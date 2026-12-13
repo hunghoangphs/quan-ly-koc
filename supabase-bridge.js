@@ -1319,6 +1319,10 @@
   window.PHS_RBAC = RBAC;
   window.PHS_SB = {
     init,
+    searchTikTokProducts: (query, pageToken) => sbFetch('/functions/v1/tiktok-product-search', {
+      method: 'POST',
+      body: { query, pageToken }
+    }),
     isConfigured,
     getConfig,
     saveConfig,
