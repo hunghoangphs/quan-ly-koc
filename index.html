@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trang Trần">
+<meta name="koc-app-release" content="20261213.01">
 <link rel="manifest" href="./manifest.webmanifest?v=2">
 <link rel="apple-touch-icon" href="./icon-192.png?v=2">
 <link rel="icon" type="image/png" href="./icon-192.png?v=2">
@@ -1451,6 +1452,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 [data-theme="dark"] .hub-subtab.active { background: var(--primary); color: #fff; }
 .auth-overlay { position: fixed; inset: var(--safe-top) 0 0; background: rgba(17,24,39,0.78); backdrop-filter: blur(6px); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 16px; }
 .auth-overlay.open { display: flex; }
+.app-update-dialog { width: min(420px, calc(100% - 32px)); max-height: calc(100% - var(--safe-top) - 32px); padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.app-update-dialog::backdrop { background: rgba(15, 23, 42, 0.55); }
+.app-update-dialog h2 { font-size: 18px; margin: 0 0 8px; }
+.app-update-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .auth-card { width: 100%; max-width: 420px; background: var(--surface); border-radius: 16px; border: 1px solid var(--border); box-shadow: var(--shadow-lg); padding: 24px; }
 .pagination-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
 .pagination-btns { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
@@ -1470,6 +1475,15 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <body>
 <div class="nguhanh-bar"></div>
 <div class="auth-overlay" id="authOverlay"></div>
+<dialog class="app-update-dialog" id="appUpdateDialog" aria-labelledby="appUpdateTitle" aria-describedby="appUpdateDescription">
+  <h2 id="appUpdateTitle">Có bản cập nhật mới</h2>
+  <p id="appUpdateDescription">Bạn có muốn đồng bộ dữ liệu và mở bản mới nhất không?</p>
+  <div id="appUpdateStatus" role="status"></div>
+  <div class="app-update-actions">
+    <button class="btn" id="appUpdateLater" type="button" autofocus>Để sau</button>
+    <button class="btn btn-primary" id="appUpdateAccept" type="button">Đồng bộ &amp; cập nhật</button>
+  </div>
+</dialog>
 
 <div class="app-shell">
   <!-- Sidebar -->
@@ -1574,7 +1588,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=7"></script>
+<script src="./supabase-bridge.js?v=8"></script>
 <script src="./koc-discovery.js?v=2"></script>
 <script src="./shop-storefront.js?v=4"></script>
 <script>
@@ -7471,7 +7485,7 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
       if (sbIco) sbIco.innerHTML = ico('cloud', 15);
       if (topIco) topIco.innerHTML = ico('cloud', 15);
       if (sbLbl) sbLbl.textContent = lastSync ? 'Đã đồng bộ · ' + new Date(lastSync).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'Đồng bộ dữ liệu';
-      if (topTxt) topTxt.textContent = 'Đồng bộ';
+      if (topTxt) topTxt.textContent = topBtn?.disabled ? 'Đang đồng bộ…' : 'Đồng bộ';
       if (topBtn) { topBtn.className = 'btn btn-sm' + (lastSync ? ' btn-success' : ''); topBtn.style.color = ''; }
       return;
     }
@@ -7548,7 +7562,7 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
   }
 
   function flushCloudSyncKeepalive() {
-    if (!syncState.dirty || !isCloudSyncReady()) return;
+    if (window.PHS_SB?.isConfigured() || !syncState.dirty || !isCloudSyncReady()) return;
     const cfg = loadSyncCfg();
     const by = typeof getCurrentUserLabel === 'function' ? getCurrentUserLabel() : cfg.device;
     const payload = JSON.stringify({
@@ -7723,17 +7737,18 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
     if (window.PHS_SB?.isConfigured()) {
       if (!window.PHS_RBAC?.isApproved()) {
         showToast('Đăng nhập bằng tài khoản đã được duyệt để đồng bộ.', 'warning');
-        return;
+        return false;
       }
       const buttons = ['topbarSyncBtn', 'sidebarSyncBtn'].map(id => document.getElementById(id)).filter(Boolean);
       buttons.forEach(button => { button.disabled = true; button.setAttribute('aria-busy', 'true'); });
+      renderSyncIndicator();
       try {
-        await window.PHS_SB.pullAllFromSupabase(false);
+        return await window.PHS_SB.pullAllFromSupabase(false);
       } finally {
         buttons.forEach(button => { button.disabled = false; button.removeAttribute('aria-busy'); });
         renderSyncIndicator();
+        checkAppUpdate(true);
       }
-      return;
     }
     if (!isCloudSyncReady()) {
       openCloudSyncModal();
@@ -7742,6 +7757,62 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
       fetchTrendsFeed(false);
     }
   };
+
+  const currentAppRelease = document.querySelector('meta[name="koc-app-release"]').content;
+  const updateDialog = document.getElementById('appUpdateDialog');
+  const updateAccept = document.getElementById('appUpdateAccept');
+  const updateLater = document.getElementById('appUpdateLater');
+  const updateStatus = document.getElementById('appUpdateStatus');
+  let availableAppRelease = '';
+  let dismissedAppRelease = '';
+  let updateCheck = null;
+
+  async function checkAppUpdate(manual = false) {
+    if (!/^https?:$/.test(location.protocol)) return;
+    if (!updateCheck) {
+      updateCheck = (async () => {
+        const url = new URL('index.html', location.href);
+        url.searchParams.set('release-check', String(Date.now()));
+        const response = await fetch(url, { cache: 'no-store' });
+        if (!response.ok) return;
+        const match = (await response.text()).match(/<meta name="koc-app-release" content="(\d{8}\.\d{2})">/);
+        if (match && match[1] > currentAppRelease) availableAppRelease = match[1];
+      })().catch(() => {}).finally(() => { updateCheck = null; });
+    }
+    await updateCheck;
+    if (availableAppRelease && (manual || availableAppRelease !== dismissedAppRelease) && !updateDialog.open) {
+      updateStatus.textContent = '';
+      updateDialog.showModal();
+    }
+  }
+
+  updateLater.addEventListener('click', () => {
+    dismissedAppRelease = availableAppRelease;
+    updateDialog.close();
+  });
+  updateDialog.addEventListener('cancel', event => {
+    if (updateAccept.disabled) event.preventDefault();
+    else dismissedAppRelease = availableAppRelease;
+  });
+  updateAccept.addEventListener('click', async () => {
+    updateAccept.disabled = true;
+    updateLater.disabled = true;
+    updateStatus.textContent = 'Đang chuẩn bị bản cập nhật…';
+    try {
+      if (window.PHS_SB?.isConfigured() && (window.PHS_RBAC?.isApproved() || window.PHS_SB.hasPendingChanges())) {
+        if (!await window.PHS_SB.pullAllFromSupabase(false)) {
+          updateStatus.textContent = 'Đồng bộ chưa hoàn tất. Bạn có thể thử lại hoặc chọn Để sau.';
+          return;
+        }
+      }
+      const url = new URL(location.href);
+      url.searchParams.set('v', availableAppRelease);
+      location.replace(url.href);
+    } finally {
+      updateAccept.disabled = false;
+      updateLater.disabled = false;
+    }
+  });
 
   window.applyQuickPairingToken = function() {
     const inp = document.getElementById('quickPairTokenInput');
@@ -15071,11 +15142,16 @@ Trả về DUY NHẤT JSON hợp lệ (không markdown, không giải thích th�
     if (document.visibilityState === 'hidden') {
       flushCloudSyncKeepalive();
     } else if (document.visibilityState === 'visible') {
-      if (isCloudSyncReady()) cloudSyncPull(false, false);
+      if (!window.PHS_SB?.isConfigured() && isCloudSyncReady()) cloudSyncPull(false, false);
       fetchTrendsFeed(false);
+      checkAppUpdate();
     }
   });
   window.addEventListener('pagehide', flushCloudSyncKeepalive);
+  window.addEventListener('online', () => checkAppUpdate());
+  setInterval(() => {
+    if (document.visibilityState === 'visible') checkAppUpdate();
+  }, 60000);
 
   setInterval(function() {
     if (window.PHS_SB && window.PHS_SB.isConfigured()) return;
@@ -15100,6 +15176,7 @@ Trả về DUY NHẤT JSON hợp lệ (không markdown, không giải thích th�
   applyTheme();
   handleMagicSyncHash();
   renderApp();
+  checkAppUpdate();
   fetchTrendsFeed(false);
   if (window.PHS_SB && window.PHS_SB.isConfigured()) {
     window.PHS_SB.init();

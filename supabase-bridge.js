@@ -18,7 +18,8 @@
   const PROFILE_KEY = 'phs_supabase_profile_v1';
 
   let syncTimer = null;
-  let syncInFlight = false;
+  let syncInFlight = null;
+  let tokenRefresh = null;
   let lastSyncAt = 0;
   let pushInFlight = null;
   let localChangeVersion = 0;
@@ -122,7 +123,8 @@
 
     if (opts.useAuth !== false) {
       const token = opts.overrideToken || (await getValidAccessToken());
-      if (token) headers['Authorization'] = 'Bearer ' + token;
+      if (!token) throw Object.assign(new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'), { status: 401 });
+      headers['Authorization'] = 'Bearer ' + token;
     }
 
     const res = await fetch(cfg.url + path, {
@@ -163,20 +165,32 @@
     if (auth.expires_at && auth.expires_at - nowSec > 90) {
       return auth.access_token;
     }
-    if (!auth.refresh_token) return auth.access_token;
+    if (!auth.refresh_token) return auth.expires_at > nowSec ? auth.access_token : null;
+    if (!tokenRefresh) {
+      tokenRefresh = refreshAccessToken(auth.refresh_token).finally(() => { tokenRefresh = null; });
+    }
+    return tokenRefresh;
+  }
+
+  async function refreshAccessToken(refreshToken) {
     try {
       const refreshed = await sbFetch('/auth/v1/token?grant_type=refresh_token', {
         method: 'POST',
         useAuth: false,
-        body: { refresh_token: auth.refresh_token }
+        body: { refresh_token: refreshToken }
       });
+      if (getStoredAuth()?.refresh_token !== refreshToken) return getStoredAuth()?.access_token || null;
       if (refreshed && refreshed.access_token) {
         setStoredAuth(refreshed);
         return refreshed.access_token;
       }
     } catch (e) {
       console.warn('[PHS-SB] Refresh token failed:', e.message);
-      setStoredAuth(null);
+      if (e.status === 400 || e.status === 401 || e.status === 403) {
+        if (getStoredAuth()?.refresh_token === refreshToken) setStoredAuth(null);
+        return getStoredAuth()?.access_token || null;
+      }
+      return null;
     }
     return null;
   }
@@ -542,70 +556,81 @@
   }
 
   async function pullAllFromSupabase(silent) {
-    if (!isConfigured() || !RBAC.isApproved()) return false;
-    if (syncInFlight) {
-      if (!silent) toast('Đang đồng bộ dữ liệu.', 'info');
+    if (!isConfigured() || !RBAC.isApproved()) {
+      if (!silent) toast('Đăng nhập bằng tài khoản đã được duyệt để đồng bộ.', 'warning');
       return false;
     }
-    syncInFlight = true;
+    if (!syncInFlight) {
+      syncInFlight = runSupabasePull().finally(() => { syncInFlight = null; });
+    }
     try {
-      if (pushInFlight) await pushInFlight;
-      if (hasPendingPush && !(await pushChangesToSupabase(silent))) return false;
-      const versionBeforePull = localChangeVersion;
-      const role = RBAC.getRole();
-      const queries = [
-        sbFetch('/rest/v1/kocs?select=*&order=updated_at.desc&limit=1500'),
-        sbFetch('/rest/v1/products?select=*&order=updated_at.desc&limit=1000'),
-        sbFetch('/rest/v1/koc_contracts?select=*&order=updated_at.desc&limit=500'),
-        sbFetch('/rest/v1/fee_agreements?select=*&order=updated_at.desc&limit=500'),
-        sbFetch('/rest/v1/koc_product_assignments?select=*&order=updated_at.desc&limit=2000'),
-        sbFetch('/rest/v1/affiliate_orders?select=*&order=created_at.desc&limit=2000'),
-        sbFetch('/rest/v1/teams?select=*&order=name.asc'),
-        sbFetch('/rest/v1/profiles?select=id,email,full_name,role,status,team_id,staff_code,phone,approved_at,created_at&order=created_at.desc')
-      ];
-      // Staff sees NET directory via safe view (stripped of phone/zalo/address)
-      if (role === 'staff') {
-        queries.push(sbFetch('/rest/v1/kocs_net_directory?select=*&order=updated_at.desc&limit=1000'));
-      }
-
-      const results = await Promise.all(queries);
-      if (localChangeVersion !== versionBeforePull || hasPendingPush) {
-        if (!silent) toast('App đang lưu thay đổi mới. Dữ liệu sẽ được tải lại sau khi lưu.', 'info');
-        return false;
-      }
-      const [kocsRows, prodRows, contractRows, feeRows, assignRows, orderRows, teamRows, profRows, netDirRows] = results;
-
-      if (typeof window.db === 'object' && window.db) {
-        const mappedKocs = (kocsRows || []).map(mapKocFromSb);
-        if (Array.isArray(netDirRows) && netDirRows.length) {
-          const seen = new Set(mappedKocs.map(k => k.id));
-          netDirRows.forEach(r => { if (!seen.has(r.id)) mappedKocs.push(mapKocFromSb(r)); });
-        }
-        window.db.kocs = mappedKocs;
-        window.db.products = (prodRows || []).map(mapProductFromSb);
-        window.db.contracts = (contractRows || []).map(mapContractFromSb);
-        window.db.feeAgreements = (feeRows || []).map(mapFeeFromSb);
-        window.db.samples = (assignRows || []).map(mapAssignFromSb);
-        window.db.affiliateOrders = (orderRows || []).map(mapOrderFromSb);
-        window.db.teams = teamRows || [];
-        window.db.supabaseProfiles = profRows || [];
-        window.db.staff = (profRows || [])
-          .filter(p => p.status === 'approved')
-          .map(p => ({ id: p.id, name: p.full_name || p.email, email: p.email, role: p.role, teamId: p.team_id || '' }));
-
-        captureSnapshotHashes(window.db);
-        if (typeof window.saveDB === 'function') window.saveDB(true);
-        lastSyncAt = Date.now();
-        if (typeof window.renderApp === 'function') window.renderApp();
-      }
-      if (!silent) toast('✅ Đã đồng bộ dữ liệu phân quyền từ Supabase!', 'success');
+      await syncInFlight;
+      if (!silent) toast('Đã đồng bộ dữ liệu Supabase.', 'success');
       return true;
     } catch (err) {
-      console.error('[PHS-SB] pull error:', err);
-      if (!silent) toast('Lỗi đồng bộ Supabase: ' + err.message, 'danger');
+      if (!silent) toast('Đồng bộ chưa hoàn tất. ' + err.message, 'danger');
+      if (!getStoredAuth()) renderAuthOverlay(true);
       return false;
-    } finally {
-      syncInFlight = false;
+    }
+  }
+
+  async function runSupabasePull() {
+    if (pushInFlight) await pushInFlight;
+    if (hasPendingPush && !(await pushChangesToSupabase(true))) {
+      throw new Error('Thay đổi trên thiết bị vẫn đang chờ lưu. Hãy thử đồng bộ lại.');
+    }
+    const versionBeforePull = localChangeVersion;
+    const token = await getValidAccessToken();
+    if (!token) {
+      const expired = !getStoredAuth();
+      throw Object.assign(new Error(expired
+        ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+        : 'Không thể làm mới phiên đăng nhập. Kiểm tra mạng rồi thử lại.'), { status: expired ? 401 : 503 });
+    }
+    const role = RBAC.getRole();
+    const paths = [
+      '/rest/v1/kocs?select=*&order=updated_at.desc&limit=1500',
+      '/rest/v1/products?select=*&order=updated_at.desc&limit=1000',
+      '/rest/v1/koc_contracts?select=*&order=updated_at.desc&limit=500',
+      '/rest/v1/fee_agreements?select=*&order=updated_at.desc&limit=500',
+      '/rest/v1/koc_product_assignments?select=*&order=updated_at.desc&limit=2000',
+      '/rest/v1/affiliate_orders?select=*&order=created_at.desc&limit=2000',
+      '/rest/v1/teams?select=*&order=name.asc',
+      '/rest/v1/profiles?select=id,email,full_name,role,status,team_id,staff_code,phone,approved_at,created_at&order=created_at.desc'
+    ];
+    // Staff sees NET directory via safe view (stripped of phone/zalo/address)
+    if (role === 'staff') {
+      paths.push('/rest/v1/kocs_net_directory?select=*&order=updated_at.desc&limit=1000');
+    }
+
+    const results = await Promise.all(paths.map(path => sbFetch(path, { overrideToken: token })));
+    if (localChangeVersion !== versionBeforePull || hasPendingPush) {
+      throw new Error('Có thay đổi mới đang chờ lưu. Hãy thử đồng bộ lại.');
+    }
+    const [kocsRows, prodRows, contractRows, feeRows, assignRows, orderRows, teamRows, profRows, netDirRows] = results;
+
+    if (typeof window.db === 'object' && window.db) {
+      const mappedKocs = (kocsRows || []).map(mapKocFromSb);
+      if (Array.isArray(netDirRows) && netDirRows.length) {
+        const seen = new Set(mappedKocs.map(k => k.id));
+        netDirRows.forEach(r => { if (!seen.has(r.id)) mappedKocs.push(mapKocFromSb(r)); });
+      }
+      window.db.kocs = mappedKocs;
+      window.db.products = (prodRows || []).map(mapProductFromSb);
+      window.db.contracts = (contractRows || []).map(mapContractFromSb);
+      window.db.feeAgreements = (feeRows || []).map(mapFeeFromSb);
+      window.db.samples = (assignRows || []).map(mapAssignFromSb);
+      window.db.affiliateOrders = (orderRows || []).map(mapOrderFromSb);
+      window.db.teams = teamRows || [];
+      window.db.supabaseProfiles = profRows || [];
+      window.db.staff = (profRows || [])
+        .filter(p => p.status === 'approved')
+        .map(p => ({ id: p.id, name: p.full_name || p.email, email: p.email, role: p.role, teamId: p.team_id || '' }));
+
+      captureSnapshotHashes(window.db);
+      if (typeof window.saveDB === 'function') window.saveDB(true);
+      lastSyncAt = Date.now();
+      if (typeof window.renderApp === 'function') window.renderApp();
     }
   }
 
@@ -1357,6 +1382,7 @@
     fetchMyProfile,
     pullAllFromSupabase,
     getLastSyncAt: () => lastSyncAt,
+    hasPendingChanges: () => hasPendingPush || Boolean(pushInFlight),
     schedulePush,
     pushChangesToSupabase,
     upsertTable,
