@@ -32,7 +32,7 @@
     tapLiveItems: [],
     tiktokItems: [],
     tiktokLoading: false,
-    tiktokStatus: '',
+    searchStatus: '',
     tiktokNextPage: '',
     detailItemId: '',
     aiHookLoading: false,
@@ -49,7 +49,7 @@
     state.tapLiveItems = [];
     state.tiktokItems = [];
     state.tiktokLoading = false;
-    state.tiktokStatus = '';
+    state.searchStatus = '';
     state.tiktokNextPage = '';
   }
 
@@ -836,7 +836,7 @@ Hãy viết ngắn gọn, thực chiến:
           </button>
           ${state.query ? `<button type="button" class="btn" style="background:#374151;color:#fff;border-color:#4b5563" onclick="window.PHS_STORE.clearSearch()">Xóa</button>` : ''}
         </form>
-        <div role="status" style="font-size:13px;color:#fff;margin-top:8px">${esc(state.tiktokStatus)}</div>
+        <div role="status" style="font-size:13px;color:#fff;margin-top:8px">${esc(state.searchStatus)}</div>
         ${state.tiktokNextPage ? `<button type="button" class="btn btn-xs" onclick="window.PHS_STORE.submitTikTokSearch(null, true)" ${state.tiktokLoading ? 'disabled' : ''}>Tải thêm từ TikTok Shop</button>` : ''}
 
         <!-- Thanh phân loại khám phá nhanh (Mục 2) -->
@@ -978,29 +978,25 @@ Hãy viết ngắn gọn, thực chiến:
      LIVE TAP CHECK & PUBLIC CONTROLLER API
      -------------------------------------------------------------------------- */
   async function queryLiveTapIfAvailable(q) {
-    if (typeof window.callTapApi !== 'function') return [];
-    try {
-      const res = await window.callTapApi({ action: 'tap_search', q: q || '', limit: 30 });
-      if (res && Array.isArray(res.items)) {
-        return res.items.map(it => ({
-          id: 'tap_' + (it.productId || it.sku || Math.random().toString(36).slice(2, 8)),
-          productId: it.productId || '',
-          sku: it.sku || it.productId || '',
-          name: it.name || it.productName || 'SP Link TAP',
-          category: it.campaign || '',
-          price: Number(it.price || 0) || 0,
-          imageUrl: it.imageUrl || '',
-          shopName: it.shopName || '',
-          tapLink: String(it.tapLink || it.link || '').trim(),
-          tapCommPct: Number(it.tapPct || it.commPct || 0) || 0,
-          tapAdsPct: Number(it.adsPct || 0) || 0,
-          tapCampaign: it.campaign || '',
-          yellowWarning: Boolean(it.yellowWarning || it.warningNote),
-          warningNote: it.warningNote || ''
-        }));
-      }
-    } catch (_) {}
-    return [];
+    if (typeof window.callTapApi !== 'function') throw new Error('Chưa kết nối Kho TAP.');
+    const res = await window.callTapApi({ action: 'tap_search', q: q || '', limit: 30 });
+    if (!Array.isArray(res?.items)) throw new Error('Kho TAP trả về dữ liệu không hợp lệ.');
+    return res.items.map(it => ({
+    id: 'tap_' + (it.productId || it.sku || Math.random().toString(36).slice(2, 8)),
+    productId: it.productId || '',
+    sku: it.sku || it.productId || '',
+    name: it.name || it.productName || 'SP Link TAP',
+    category: it.campaign || '',
+    price: Number(it.price || 0) || 0,
+    imageUrl: it.imageUrl || '',
+    shopName: it.shopName || '',
+    tapLink: String(it.tapLink || it.link || '').trim(),
+    tapCommPct: Number(it.tapPct || it.commPct || 0) || 0,
+    tapAdsPct: Number(it.adsPct || 0) || 0,
+    tapCampaign: it.campaign || '',
+    yellowWarning: Boolean(it.yellowWarning || it.warningNote),
+    warningNote: it.warningNote || ''
+    }));
   }
 
   window.PHS_STORE = {
@@ -1014,7 +1010,7 @@ Hãy viết ngắn gọn, thực chiến:
       const request = ++tapSearchRequest;
       state.query = query;
       state.tiktokLoading = Boolean(query);
-      state.tiktokStatus = query ? '' : 'Nhập tên sản phẩm để tìm trên TikTok Shop.';
+      state.searchStatus = query ? '' : 'Nhập tên sản phẩm để tìm trên TikTok Shop.';
       window.renderApp?.();
       if (!query) return;
       try {
@@ -1025,12 +1021,12 @@ Hãy viết ngắn gọn, thực chiến:
         result.items.forEach(product => products.set(product.productId, product));
         state.tiktokItems = [...products.values()];
         state.tiktokNextPage = result.nextPageToken;
-        state.tiktokStatus = state.tiktokItems.length
+        state.searchStatus = state.tiktokItems.length
           ? `TikTok Shop Affiliate trả về ${state.tiktokItems.length} sản phẩm.`
           : 'TikTok Shop Affiliate không tìm thấy sản phẩm phù hợp.';
       } catch (error) {
         if (request === tapSearchRequest) {
-          state.tiktokStatus = error.status === 404
+          state.searchStatus = error.status === 404
             ? 'Quản trị viên cần triển khai kết nối TikTok Shop trên Supabase.'
             : error.message;
         }
@@ -1061,9 +1057,11 @@ Hãy viết ngắn gọn, thực chiến:
         const tapItems = await queryLiveTapIfAvailable(state.query);
         if (request !== tapSearchRequest) return;
         state.tapLiveItems = tapItems;
-        if (tapItems.length) {
-          if (typeof window.showToast === 'function') window.showToast(`✅ Tìm thấy thêm ${tapItems.length} sản phẩm LIVE trên Kho 31.195 Link TAP!`, 'success');
-        }
+        state.searchStatus = tapItems.length
+          ? `Kho TAP trả về ${tapItems.length} sản phẩm.`
+          : 'Kho TAP không tìm thấy sản phẩm phù hợp.';
+      } catch (error) {
+        if (request === tapSearchRequest) state.searchStatus = 'Không thể tra Kho TAP. ' + error.message;
       } finally {
         if (request === tapSearchRequest) {
           state.tapLiveLoading = false;
@@ -1115,7 +1113,13 @@ Hãy viết ngắn gọn, thực chiến:
     checkTapForItem: async (id) => {
       const it = findItemById(id);
       if (!it) return;
-      const items = await queryLiveTapIfAvailable(it.productId || it.sku || it.name.slice(0, 35));
+      let items;
+      try {
+        items = await queryLiveTapIfAvailable(it.productId || it.sku || it.name.slice(0, 35));
+      } catch (error) {
+        window.showToast?.('Không thể tra Kho TAP. ' + error.message, 'warning');
+        return;
+      }
       const match = items.find(candidate => {
         if (!candidate.tapLink) return false;
         if (it.productId && candidate.productId) return String(it.productId) === String(candidate.productId);
@@ -1131,7 +1135,7 @@ Hãy viết ngắn gọn, thực chiến:
         if (typeof window.showToast === 'function') window.showToast(`✅ Đã khớp Link TAP Ưu tiên 1 (${it.tapComm}%) cho "${it.name}"!`, 'success');
         openProductDetailModal(id);
       } else {
-        if (typeof window.showToast === 'function') window.showToast('Chưa tìm thấy sản phẩm này trên Kho TAP (hoặc chưa bật kết nối Kho TAP). Tạm dùng Link TikTok Shop (UT2) hoặc mở mục Kho Link TAP để tra thủ công.', 'warning');
+        if (typeof window.showToast === 'function') window.showToast('Chưa tìm thấy sản phẩm khớp trên Kho TAP. Tạm dùng Link TikTok Shop (UT2) hoặc mở mục Kho Link TAP để tra thủ công.', 'warning');
       }
     },
     runGeminiHooks: (id) => {

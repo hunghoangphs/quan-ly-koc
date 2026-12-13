@@ -501,6 +501,8 @@
   }
 
   function mapAssignFromSb(row) {
+    const extra = row.extra || {};
+    const qty = Number(extra.qty ?? (row.assignment_type === 'link_only' ? 0 : 1));
     return {
       id: row.id,
       kocId: row.koc_id,
@@ -523,7 +525,19 @@
       videosRequired: Number(row.videos_required || 1),
       videosPosted: Number(row.videos_posted || 0),
       videos: Array.isArray(row.extra && row.extra.videos) ? row.extra.videos : [],
-      qty: Number((row.extra && row.extra.qty) || 1),
+      qty,
+      qtySent: Number(extra.qtySent ?? qty),
+      qtyReceived: Number(extra.qtyReceived ?? (row.shipping_status === 'received' ? qty : 0)),
+      code: extra.code || row.id,
+      sourceType: extra.sourceType || 'external',
+      deadline: extra.deadline || '',
+      receivedDate: extra.receivedDate || String(row.delivered_at || '').slice(0, 10),
+      tiktokProductId: extra.tiktokProductId || '',
+      partnerStatus: extra.partnerStatus || 'not_added',
+      tapCommPct: extra.tapCommPct ?? null,
+      cancelled: extra.cancelled ?? (row.shipping_status === 'returned'),
+      priority: extra.priority || 'normal',
+      lastRemindedAt: extra.lastRemindedAt || '',
       sentDate: (row.extra && row.extra.sentDate) || (row.shipped_at ? String(row.shipped_at).slice(0, 10) : String(row.created_at || '').slice(0, 10)),
       orders: Number(row.orders_count || 0),
       gmv: Number(row.gmv || 0),
@@ -542,6 +556,7 @@
       orderId: row.order_id || row.id,
       kocId: row.koc_id || '',
       kocHandle: row.koc_handle || '',
+      creatorHandle: row.koc_handle || '',
       productId: row.product_id || '',
       productName: row.product_name || '',
       productImage: row.product_image || '',
@@ -551,7 +566,35 @@
       gmv: Number(row.gmv || 0),
       commission: Number(row.commission || 0),
       orderDate: row.order_date || row.created_at,
+      createdAt: row.order_date || row.created_at,
+      updatedAt: row.updated_at,
+      ownerId: row.owner_id || '',
+      teamId: row.team_id || '',
       source: row.source_tier || 'part_csv'
+    };
+  }
+
+  function toSbOrder(order, profile) {
+    const ownerId = order.ownerId || profile?.id;
+    const teamId = order.teamId || profile?.team_id;
+    const date = order.orderDate || order.createdAt;
+    return {
+      id: String(order.id),
+      order_id: order.orderId || String(order.id),
+      koc_id: order.kocId || null,
+      koc_handle: order.creatorHandle || order.kocHandle || '',
+      product_id: order.productId || '',
+      product_name: order.productName || '',
+      product_image: order.productImage || '',
+      shop_name: order.shopName || '',
+      status: order.status || 'new',
+      qty: Number(order.qty) || 1,
+      gmv: Number(order.gmv) || 0,
+      commission: Number(order.commission) || 0,
+      order_date: date && Number.isFinite(Date.parse(date)) ? date : null,
+      source_tier: order.source || 'part_csv',
+      owner_id: isValidUuid(ownerId) ? ownerId : null,
+      team_id: isValidUuid(teamId) ? teamId : null
     };
   }
 
@@ -789,11 +832,30 @@
       carrier: s.carrier || '',
       shipping_status: s.shippingStatus || s.status || 'pending',
       videos_required: Number(s.videosRequired || 1) || 1,
-      videos_posted: Number(s.videosPosted || 0) || 0,
+      videos_posted: Number(s.videosPosted ?? s.videos?.length ?? 0) || 0,
       orders_count: Number(s.orders || 0) || 0,
       gmv: Number(s.gmv || 0) || 0,
       commission: Number(s.commission || 0) || 0,
-      extra: { videos: Array.isArray(s.videos) ? s.videos : [], qty: Number(s.qty || 1), sentDate: s.sentDate || '' },
+      approval_status: ['auto_approved', 'pending_manager', 'approved', 'rejected'].includes(s.approvalStatus)
+        ? s.approvalStatus : 'auto_approved',
+      proof_image_url: s.proofImageUrl || '',
+      extra: {
+        videos: Array.isArray(s.videos) ? s.videos : [],
+        qty: Number(s.qty ?? s.qtySent ?? 1),
+        qtySent: Number(s.qtySent ?? s.qty ?? 1),
+        qtyReceived: Number(s.qtyReceived ?? 0),
+        sentDate: s.sentDate || '',
+        receivedDate: s.receivedDate || '',
+        code: s.code || '',
+        sourceType: s.sourceType || 'external',
+        deadline: s.deadline || '',
+        tiktokProductId: s.tiktokProductId || '',
+        partnerStatus: s.partnerStatus || 'not_added',
+        tapCommPct: s.tapCommPct ?? null,
+        cancelled: Boolean(s.cancelled),
+        priority: s.priority || 'normal',
+        lastRemindedAt: s.lastRemindedAt || ''
+      },
       note: s.note || ''
     };
   }
@@ -836,7 +898,8 @@
       ['products', 'products', toSbProduct],
       ['contracts', 'koc_contracts', toSbContract],
       ['feeAgreements', 'fee_agreements', toSbFee],
-      ['samples', 'koc_product_assignments', toSbAssign]
+      ['samples', 'koc_product_assignments', toSbAssign],
+      ['affiliateOrders', 'affiliate_orders', toSbOrder]
     ];
     let pushedCount = 0;
     for (const [col, tbl, mapper] of mapping) {

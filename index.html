@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trang Trần">
-<meta name="koc-app-release" content="20261213.01">
+<meta name="koc-app-release" content="20261213.02">
 <link rel="manifest" href="./manifest.webmanifest?v=2">
 <link rel="apple-touch-icon" href="./icon-192.png?v=2">
 <link rel="icon" type="image/png" href="./icon-192.png?v=2">
@@ -1588,9 +1588,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=8"></script>
+<script src="./supabase-bridge.js?v=9"></script>
 <script src="./koc-discovery.js?v=2"></script>
-<script src="./shop-storefront.js?v=4"></script>
+<script src="./shop-storefront.js?v=5"></script>
 <script>
 (function() {
   'use strict';
@@ -5551,6 +5551,11 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const proofImageUrl = f.proofImageUrl ? f.proofImageUrl.value.trim() : '';
     const carrier = f.carrier ? f.carrier.value : detectCarrierFromCode(trackingCode);
     const sourceType = f.sourceType ? f.sourceType.value : 'external';
+    const stockProduct = !sampleId && sourceType === 'internal' ? getProductById(f.productId.value) : null;
+    if (!sampleId && sourceType === 'internal' && (!stockProduct || Number(stockProduct.stock) < qtySent)) {
+      showToast('Kho nội bộ không đủ số lượng mẫu để giao.', 'warning');
+      return;
+    }
     const tiktokProductId = f.tiktokProductId ? (extractTikTokProductId(f.tiktokProductId.value) || f.tiktokProductId.value.trim()) : '';
     const partnerStatus = f.partnerStatus ? f.partnerStatus.value : 'not_added';
     const tapLink = f.tapLink ? f.tapLink.value.trim() : '';
@@ -5623,10 +5628,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       };
       db.samples.unshift(newSample);
       recordAuditEntry(`Tạo đơn mẫu ${newSample.code} (VĐ: ${trackingCode || '—'})`);
-      if (sourceType === 'internal') {
-        const pr = getProductById(newSample.productId);
-        if (pr && pr.stock >= qtySent) pr.stock -= qtySent;
-      }
+      if (stockProduct) stockProduct.stock -= qtySent;
       showToast(`Đã thêm đơn mẫu ${newSample.code}.`, 'success');
     }
     saveDB();
@@ -5756,12 +5758,6 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       views: Math.max(0, Number(f.views.value) || 0),
       note: f.note.value.trim()
     });
-    // Auto mark as received if KOC already posted a video
-    if (s.shippingStatus !== 'received') {
-      s.shippingStatus = 'received';
-      s.qtyReceived = s.qtySent;
-      if (!s.receivedDate) s.receivedDate = todayStr();
-    }
     s.updatedAt = new Date().toISOString();
     const m = computeSampleMetrics(s);
     if (m.isDone) {
@@ -14080,10 +14076,14 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
   window.openAffOrderCsvImportModal = function() {
     const body = `
       <div style="font-size:13px;color:var(--text-2);margin-bottom:10px;line-height:1.5">
-        Chọn file CSV xuất từ <b>TikTok Shop Partner Center (Affiliate Orders)</b> hoặc dán từng dòng theo thứ tự:<br>
+        Chọn file CSV từ <b>TikTok Shop Partner Center</b> hoặc dán dữ liệu theo thứ tự:<br>
         <code>Mã đơn, Ngày (YYYY-MM-DD), Mã SP, Tên SP, Shop, @KOC, Trạng thái (new/settled/refunded/cancelled), GMV, Hoa hồng</code>
       </div>
       <form id="affOrdCsvForm" class="form-grid" onsubmit="importAffOrderCsv(event)">
+        <div class="form-group full">
+          <label for="affOrderCsvFile">File CSV</label>
+          <input id="affOrderCsvFile" class="form-control" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onchange="loadAffiliateCsvFile(this)">
+        </div>
         <div class="form-group full">
           <textarea class="form-control" name="csvText" rows="6" required placeholder="578912345,2026-12-09,1730045691084245710,Trà Mâm Xôi,Lá Mâm Xôi Rừng,@thienkimboutique2,settled,270000,97200"></textarea>
         </div>
@@ -14092,41 +14092,122 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     openModal('Nhập hàng loạt Đơn hàng Affiliate (CSV)', body, `<button type="button" class="btn" onclick="closeModal()">Hủy</button><button type="submit" form="affOrdCsvForm" class="btn btn-primary">Nhập đơn ngay</button>`, true);
   };
 
+  window.loadAffiliateCsvFile = async function(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('File CSV vượt quá 5 MB. Hãy chia thành các file nhỏ hơn.', 'warning');
+      return;
+    }
+    const textField = input.form.elements.csvText;
+    try {
+      const contents = await file.text();
+      if (input.files?.[0] === file && textField.isConnected) textField.value = contents;
+    } catch (_) {
+      showToast('Không đọc được file CSV. Hãy chọn lại hoặc dán nội dung CSV.', 'danger');
+    }
+  };
+
+  function parseAffiliateCsv(raw) {
+    const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+    const firstLine = text.split('\n', 1)[0];
+    const headerWithoutQuotes = firstLine.replace(/"(?:[^"]|"")*"/g, '');
+    const separator = headerWithoutQuotes.includes('\t') ? '\t' : headerWithoutQuotes.includes(';') ? ';' : ',';
+    const rows = [];
+    let fields = [];
+    let field = '';
+    let quoted = false;
+    let closedQuote = false;
+    for (let i = 0; i <= text.length; i++) {
+      const char = i === text.length ? '\n' : text[i];
+      if (quoted) {
+        if (char === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (char === '"') { quoted = false; closedQuote = true; }
+        else field += char;
+      } else if (char === separator || char === '\n') {
+        fields.push(field.trim());
+        field = '';
+        closedQuote = false;
+        if (char === '\n') {
+          if (fields.some(Boolean)) rows.push(fields);
+          fields = [];
+        }
+      } else if (char === '"' && !field.trim() && !closedQuote) {
+        field = '';
+        quoted = true;
+      } else if (closedQuote && !/\s/.test(char)) {
+        throw new Error('Có ký tự không hợp lệ sau dấu ngoặc kép trong CSV.');
+      } else if (!closedQuote) field += char;
+    }
+    if (quoted) throw new Error('CSV có ô chưa đóng dấu ngoặc kép.');
+    return rows;
+  }
+
   window.importAffOrderCsv = function(e) {
     e.preventDefault();
-    const lines = e.target.csvText.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    let rows;
+    try { rows = parseAffiliateCsv(e.target.csvText.value); }
+    catch (error) { showToast(error.message, 'danger'); return; }
     if (!Array.isArray(db.affiliateOrders)) db.affiliateOrders = [];
     const now = new Date().toISOString();
+    const orderKey = order => JSON.stringify([String(order.orderId || ''), String(order.productId || '')]);
+    const existing = new Map(db.affiliateOrders.map(order => [orderKey(order), order]));
     let cnt = 0;
-    lines.forEach(line => {
-      const cols = line.split(/[,\t;]+/).map(c => c.trim().replace(/^"|"$/g, ''));
-      if (cols.length < 4 || /order.?id|mã đơn/i.test(cols[0])) return;
+    let skipped = 0;
+    for (const cols of rows) {
+      if (/^(?:order[ _-]?id|mã đơn)$/i.test(cols[0])) continue;
+      if ((cols.length !== 9 && cols.length !== 10) || !cols[0] ||
+          (cols[1] && (!/^\d{4}-\d{2}-\d{2}$/.test(cols[1]) || !Number.isFinite(Date.parse(cols[1]))))) {
+        skipped++;
+        continue;
+      }
       const rawSt = String(cols[6] || 'new').toLowerCase();
       let status = 'new';
       if (/settl|paid|complet|thanh toán|hoàn thành/.test(rawSt)) status = 'settled';
       else if (/refund|return|hoàn/.test(rawSt)) status = 'refunded';
       else if (/cancel|hủy/.test(rawSt)) status = 'cancelled';
-      db.affiliateOrders.unshift({
-        id: 'ord_' + cols[0].replace(/[^a-zA-Z0-9]/g, ''),
+      const amountIndex = cols.length === 10 ? 8 : 7;
+      const parseVnd = value => {
+        const normalized = String(value || '').replace(/[\s₫đ]/gi, '');
+        if (!normalized) return 0;
+        if (/^-?\d{1,3}(?:[.,]\d{3})+$/.test(normalized)) return Number(normalized.replace(/[.,]/g, ''));
+        return /^-?\d+(?:[.,]\d{1,2})?$/.test(normalized) ? Number(normalized.replace(',', '.')) : NaN;
+      };
+      const qty = cols.length === 10 ? Number(cols[7]) : 1;
+      const gmv = parseVnd(cols[amountIndex]);
+      const commission = parseVnd(cols[amountIndex + 1]);
+      if (!Number.isInteger(qty) || qty < 1 || !Number.isFinite(gmv) || !Number.isFinite(commission)) {
+        skipped++;
+        continue;
+      }
+      const payload = {
         orderId: cols[0],
         createdAt: cols[1] || todayStr(),
         productId: cols[2] || '',
         productName: cols[3] || 'Sản phẩm TikTok',
         shopName: cols[4] || '',
         creatorHandle: cols[5] || '',
-        status,
-        qty: 1,
-        gmv: Number(String(cols[7] || '0').replace(/[^\d.]/g, '')) || 0,
-        commission: Number(String(cols[8] || '0').replace(/[^\d.]/g, '')) || 0,
-        updatedAt: now
-      });
+        status, qty, gmv, commission, updatedAt: now
+      };
+      const key = orderKey(payload);
+      const previous = existing.get(key);
+      if (previous) Object.assign(previous, payload, { createdAt: cols[1] || previous.createdAt || payload.createdAt });
+      else {
+        const order = { id: 'ord_csv_' + encodeURIComponent(key), ...payload };
+        db.affiliateOrders.unshift(order);
+        existing.set(key, order);
+      }
       cnt++;
-    });
+    }
+    if (!cnt) {
+      showToast('Không có dòng đơn hợp lệ. Kiểm tra lại số cột, ngày và số tiền.', 'warning');
+      return;
+    }
     recordAuditEntry(`Nhập CSV ${cnt} đơn hàng Affiliate`);
     saveDB();
     closeModal();
     renderApp();
-    showToast(`Đã nhập thành công ${cnt} đơn hàng Affiliate!`, 'success');
+    showToast(`Đã xử lý ${cnt} dòng đơn Affiliate${skipped ? `, bỏ qua ${skipped} dòng lỗi` : ''}.`, skipped ? 'warning' : 'success');
   };
 
   /* =========================================================================
