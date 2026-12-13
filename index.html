@@ -1265,13 +1265,18 @@ textarea.form-control { resize: vertical; min-height: 76px; }
   width: 100%;
 }
 @media (max-width: 760px) {
-  .content { padding: 14px; }
+  .content { padding: 12px; }
+  .topbar { gap: 6px; padding: 0 10px; }
+  .topbar-title-wrap { flex: 1 1 0; margin-right: 0; }
+  .topbar-title { font-size: 15px; }
+  .topbar #topbarSyncBtn { flex-shrink: 0; min-height: 40px; padding: 0 8px; font-size: 12px; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .kpi-value { font-size: 21px; }
   .topbar-subtitle { display: none; }
   .topbar .global-search { display: none; }
   .mobile-search-bar { display: block; }
-  .staff-quick-filter select { max-width: 135px; font-size: 12.5px; padding: 7px 8px; }
+  .staff-quick-filter { flex: 0 1 100px; min-width: 0; }
+  .staff-quick-filter select { width: 100%; min-width: 0; font-size: 12px; padding: 7px 4px; text-overflow: ellipsis; }
   .desktop-table { display: none; }
   .mobile-cards { display: flex; }
   .form-grid { grid-template-columns: 1fr; }
@@ -1279,6 +1284,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
   .modal { max-height: 94vh; border-radius: 12px; }
   .drawer { max-width: 100%; }
   .btn-hide-mobile { display: none; }
+  .storefront-banner { padding: 12px; }
+  .storefront-banner .storefront-title { font-size: 16px; }
+  .storefront-search #storefrontSearchInput { flex-basis: 100%; }
+  .storefront-search button { min-height: 40px; }
+  .storefront-grid .storefront-card-actions { flex-wrap: wrap; }
+}
+.storefront-title { font-size: 18px; font-weight: 900; }
+.storefront-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+@media (max-width: 760px) {
+  .storefront-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr)); gap: 8px; }
 }
 
 /* TikTok Trends Module */
@@ -1466,7 +1481,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
     <div class="sidebar-footer">
       <div id="sessionUserStrip" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;margin-bottom:4px"></div>
-      <button class="btn btn-sm btn-block" id="sidebarSyncBtn" onclick="openCloudSyncModal()" style="justify-content:flex-start">
+      <button class="btn btn-sm btn-block" id="sidebarSyncBtn" onclick="window.PHS_SB?.isConfigured() ? onTopbarSyncClick() : openCloudSyncModal()" style="justify-content:flex-start">
         <span id="ico-cloud-sb"></span> <span id="sidebarSyncLabel">Đồng bộ Điện thoại</span>
       </button>
       <div class="sidebar-footer-row" id="sidebarAdminSettingsRow">
@@ -1503,7 +1518,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         </select>
       </div>
       <button class="btn btn-sm" id="topbarSyncBtn" onclick="onTopbarSyncClick()" title="Đồng bộ 2 chiều Laptop & Điện thoại">
-        <span id="ico-cloud-top"></span><span class="btn-hide-mobile" id="topbarSyncText">Đồng bộ</span>
+        <span id="ico-cloud-top"></span><span id="topbarSyncText">Đồng bộ</span>
       </button>
       <button class="btn btn-primary btn-sm btn-hide-mobile" onclick="openSampleModal()">
         <span id="ico-plus-top"></span> Giao mẫu
@@ -1548,9 +1563,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=6"></script>
+<script src="./supabase-bridge.js?v=7"></script>
 <script src="./koc-discovery.js?v=2"></script>
-<script src="./shop-storefront.js?v=3"></script>
+<script src="./shop-storefront.js?v=4"></script>
 <script>
 (function() {
   'use strict';
@@ -7440,6 +7455,15 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
     const topIco = document.getElementById('ico-cloud-top');
     const topBtn = document.getElementById('topbarSyncBtn');
     const topTxt = document.getElementById('topbarSyncText');
+    if (window.PHS_SB?.isConfigured()) {
+      const lastSync = window.PHS_SB.getLastSyncAt?.();
+      if (sbIco) sbIco.innerHTML = ico('cloud', 15);
+      if (topIco) topIco.innerHTML = ico('cloud', 15);
+      if (sbLbl) sbLbl.textContent = lastSync ? 'Đã đồng bộ · ' + new Date(lastSync).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'Đồng bộ dữ liệu';
+      if (topTxt) topTxt.textContent = 'Đồng bộ';
+      if (topBtn) { topBtn.className = 'btn btn-sm' + (lastSync ? ' btn-success' : ''); topBtn.style.color = ''; }
+      return;
+    }
     const ready = isCloudSyncReady();
     if (sbIco) sbIco.innerHTML = ico(ready ? 'cloud' : 'smartphone', 15);
     if (topIco) topIco.innerHTML = ico(syncState.status === 'syncing' ? 'refresh' : 'cloud', 15);
@@ -7684,7 +7708,22 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
       });
   };
 
-  window.onTopbarSyncClick = function() {
+  window.onTopbarSyncClick = async function() {
+    if (window.PHS_SB?.isConfigured()) {
+      if (!window.PHS_RBAC?.isApproved()) {
+        showToast('Đăng nhập bằng tài khoản đã được duyệt để đồng bộ.', 'warning');
+        return;
+      }
+      const buttons = ['topbarSyncBtn', 'sidebarSyncBtn'].map(id => document.getElementById(id)).filter(Boolean);
+      buttons.forEach(button => { button.disabled = true; button.setAttribute('aria-busy', 'true'); });
+      try {
+        await window.PHS_SB.pullAllFromSupabase(false);
+      } finally {
+        buttons.forEach(button => { button.disabled = false; button.removeAttribute('aria-busy'); });
+        renderSyncIndicator();
+      }
+      return;
+    }
     if (!isCloudSyncReady()) {
       openCloudSyncModal();
     } else {

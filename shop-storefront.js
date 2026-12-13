@@ -810,10 +810,10 @@ Hãy viết ngắn gọn, thực chiến:
 
     return `
       <!-- BANNER & THANH TÌM KIẾM KIỂU CỬA HÀNG TIKTOK SHOP -->
-      <div class="card" style="padding:16px;margin-bottom:14px;background:linear-gradient(135deg,#111827 0%,#7f1d1d 100%);color:#fff;border:none">
+      <div class="card storefront-banner" style="margin-bottom:14px;background:linear-gradient(135deg,#111827 0%,#7f1d1d 100%);color:#fff;border:none">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <div>
-            <div style="font-size:18px;font-weight:900">🛍️ CỬA HÀNG · Tìm kiếm &amp; Phân phối Sản phẩm TikTok Shop + TAP</div>
+            <div class="storefront-title">🛍️ CỬA HÀNG · Tìm kiếm &amp; Phân phối Sản phẩm TikTok Shop + TAP</div>
             <div style="font-size:12.5px;color:#fecaca">Ưu tiên 1: <b>Link TAP (tối ưu hoa hồng)</b> → Ưu tiên 2: <b>Link TikTok Shop</b> · Chấm điểm AI &amp; Gợi ý KOC 4 trọng số</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -823,8 +823,8 @@ Hãy viết ngắn gọn, thực chiến:
           </div>
         </div>
 
-        <form onsubmit="window.PHS_STORE.submitTikTokSearch(event)" style="display:flex;gap:8px;flex-wrap:wrap">
-          <input id="storefrontSearchInput" class="form-control" style="flex:1;min-width:240px;background:#fff;color:#111827;font-size:14px;padding:10px 14px;border-radius:10px"
+        <form class="storefront-search" onsubmit="window.PHS_STORE.submitTikTokSearch(event)" style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="storefrontSearchInput" class="form-control" style="flex:1 1 220px;min-width:0;max-width:100%;background:#fff;color:#111827;font-size:16px;padding:10px 14px;border-radius:10px"
             value="${esc(state.query)}"
             placeholder="Tìm tên SP, mã Product ID, từ khóa hoặc nhu cầu AI (VD: 'trị mụn dầu', 'dọn bếp', 'quà Tết <300k')..."
             oninput="window.PHS_STORE.onQueryInput(this.value)">
@@ -863,7 +863,7 @@ Hãy viết ngắn gọn, thực chiến:
           ${chipToggle(state.fFreeSample, '🎁 Free Sample', 'window.PHS_STORE.toggleFlag("fFreeSample")')}
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px">
           <select class="filter-select" onchange="window.PHS_STORE.setFilter('category',this.value)">
             <option value="">Ngành hàng (${categories.length})</option>
             ${categories.map(c => `<option value="${esc(c)}" ${state.category === c ? 'selected' : ''}>${esc(c.slice(0, 36))}</option>`).join('')}
@@ -914,7 +914,7 @@ Hãy viết ngắn gọn, thực chiến:
           <button type="button" class="btn btn-primary" onclick="window.PHS_STORE.resetFilters()">Xem lại tất cả sản phẩm</button>
         </div></div>
       ` : `
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+        <div class="storefront-grid">
           ${filtered.slice(0, 60).map(it => {
             const isFav = state.favIds.has(it.id);
             const isPot = state.potentialIds.has(it.id);
@@ -960,7 +960,7 @@ Hãy viết ngắn gọn, thực chiến:
                     🏪 ${esc(it.shopName || it.category || 'Chưa rõ Shop')}
                   </div>
 
-                  <div style="display:flex;gap:5px;margin-top:auto;padding-top:6px;border-top:1px solid var(--border)">
+                  <div class="storefront-card-actions" style="display:flex;gap:5px;margin-top:auto;padding-top:6px;border-top:1px solid var(--border)">
                     <button type="button" class="btn btn-xs ${isFav ? 'btn-danger' : ''}" title="Yêu thích cá nhân" onclick="window.PHS_STORE.toggleFav('${esc(it.id)}')">${isFav ? '❤️' : '🤍'}</button>
                     <button type="button" class="btn btn-xs ${isPot ? 'btn-warning' : ''}" title="SP Tiềm năng dùng chung Team" onclick="window.PHS_STORE.togglePotential('${esc(it.id)}')">${isPot ? '⭐' : '☆'}</button>
                     <button type="button" class="btn btn-xs" style="flex:1" onclick="window.PHS_STORE.openDetail('${esc(it.id)}')">Chi tiết</button>

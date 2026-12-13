@@ -19,6 +19,9 @@
 
   let syncTimer = null;
   let syncInFlight = false;
+  let lastSyncAt = 0;
+  let pushInFlight = null;
+  let localChangeVersion = 0;
   let pushTimer = null;
   let hasPendingPush = false;
   let recoveryTokens = null;
@@ -539,12 +542,16 @@
   }
 
   async function pullAllFromSupabase(silent) {
-    if (!isConfigured() || !RBAC.isApproved() || syncInFlight) return false;
-    if (hasPendingPush) {
-      await pushChangesToSupabase();
+    if (!isConfigured() || !RBAC.isApproved()) return false;
+    if (syncInFlight) {
+      if (!silent) toast('Đang đồng bộ dữ liệu.', 'info');
+      return false;
     }
     syncInFlight = true;
     try {
+      if (pushInFlight) await pushInFlight;
+      if (hasPendingPush && !(await pushChangesToSupabase(silent))) return false;
+      const versionBeforePull = localChangeVersion;
       const role = RBAC.getRole();
       const queries = [
         sbFetch('/rest/v1/kocs?select=*&order=updated_at.desc&limit=1500'),
@@ -562,6 +569,10 @@
       }
 
       const results = await Promise.all(queries);
+      if (localChangeVersion !== versionBeforePull || hasPendingPush) {
+        if (!silent) toast('App đang lưu thay đổi mới. Dữ liệu sẽ được tải lại sau khi lưu.', 'info');
+        return false;
+      }
       const [kocsRows, prodRows, contractRows, feeRows, assignRows, orderRows, teamRows, profRows, netDirRows] = results;
 
       if (typeof window.db === 'object' && window.db) {
@@ -584,6 +595,7 @@
 
         captureSnapshotHashes(window.db);
         if (typeof window.saveDB === 'function') window.saveDB(true);
+        lastSyncAt = Date.now();
         if (typeof window.renderApp === 'function') window.renderApp();
       }
       if (!silent) toast('✅ Đã đồng bộ dữ liệu phân quyền từ Supabase!', 'success');
@@ -783,8 +795,15 @@
     };
   }
 
-  async function pushChangesToSupabase() {
-    if (!isConfigured() || !RBAC.isApproved() || !window.db) return;
+  function pushChangesToSupabase(silent = false) {
+    if (!isConfigured() || !RBAC.isApproved() || !window.db) return Promise.resolve(false);
+    if (!pushInFlight) {
+      pushInFlight = runSupabasePush(silent).finally(() => { pushInFlight = null; });
+    }
+    return pushInFlight;
+  }
+
+  async function runSupabasePush(silent) {
     hasPendingPush = false;
     const prof = getStoredProfile();
     const mapping = [
@@ -804,22 +823,26 @@
       });
       if (!changed.length) continue;
       try {
+        const hashes = changed.map(item => [item.id, hashItem(item)]);
         const rows = changed.map(x => mapper(x, prof));
         await upsertTable(tbl, rows);
-        changed.forEach(item => { lastSnapshotHashes[col][item.id] = hashItem(item); });
+        hashes.forEach(([id, hash]) => { lastSnapshotHashes[col][id] = hash; });
         pushedCount += rows.length;
       } catch (e) {
+        hasPendingPush = true;
         console.warn(`[PHS-SB] push ${tbl} skipped/error:`, e.message);
-        toast(`⚠️ Chưa lưu được lên Supabase (${tbl}): ${e.message}`, 'warning');
+        if (!silent) toast(`⚠️ Chưa lưu được lên Supabase (${tbl}): ${e.message}`, 'warning');
       }
     }
     if (pushedCount > 0) {
       writeAuditLog('sync_push', 'batch', String(pushedCount), `Đồng bộ ${pushedCount} bản ghi lên Supabase`);
     }
+    return !hasPendingPush;
   }
 
   function schedulePush() {
     if (!isConfigured() || !RBAC.isApproved()) return;
+    localChangeVersion++;
     hasPendingPush = true;
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(() => { pushChangesToSupabase(); }, 350);
@@ -1333,6 +1356,7 @@
     completePasswordReset,
     fetchMyProfile,
     pullAllFromSupabase,
+    getLastSyncAt: () => lastSyncAt,
     schedulePush,
     pushChangesToSupabase,
     upsertTable,
