@@ -538,6 +538,9 @@
       cancelled: extra.cancelled ?? (row.shipping_status === 'returned'),
       priority: extra.priority || 'normal',
       lastRemindedAt: extra.lastRemindedAt || '',
+      lastTrackingStatus: extra.lastTrackingStatus || '',
+      lastTrackingCheckedAt: extra.lastTrackingCheckedAt || '',
+      trackingAlert: extra.trackingAlert || '',
       sentDate: (row.extra && row.extra.sentDate) || (row.shipped_at ? String(row.shipped_at).slice(0, 10) : String(row.created_at || '').slice(0, 10)),
       orders: Number(row.orders_count || 0),
       gmv: Number(row.gmv || 0),
@@ -854,7 +857,10 @@
         tapCommPct: s.tapCommPct ?? null,
         cancelled: Boolean(s.cancelled),
         priority: s.priority || 'normal',
-        lastRemindedAt: s.lastRemindedAt || ''
+        lastRemindedAt: s.lastRemindedAt || '',
+        lastTrackingStatus: s.lastTrackingStatus || '',
+        lastTrackingCheckedAt: s.lastTrackingCheckedAt || '',
+        trackingAlert: s.trackingAlert || ''
       },
       note: s.note || ''
     };

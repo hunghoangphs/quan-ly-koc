@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trang Trần">
-<meta name="koc-app-release" content="20261213.02">
+<meta name="koc-app-release" content="20261214.02">
 <link rel="manifest" href="./manifest.webmanifest?v=2">
 <link rel="apple-touch-icon" href="./icon-192.png?v=2">
 <link rel="icon" type="image/png" href="./icon-192.png?v=2">
@@ -1588,7 +1588,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=9"></script>
+<script src="./supabase-bridge.js?v=10"></script>
 <script src="./koc-discovery.js?v=2"></script>
 <script src="./shop-storefront.js?v=5"></script>
 <script>
@@ -1830,225 +1830,22 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     };
   }
 
-  function createDemoData() {
-    const staff = [
-      { id: 'st_1', name: 'Nguyễn Minh Anh', role: 'Trưởng nhóm Booking', phone: '0901 234 567', email: 'minhanh@team.vn', color: '#4f46e5', targetVideos: 25, active: true, note: 'Phụ trách nhóm KOC Mỹ phẩm & Chăm sóc da', createdAt: offsetIso(-90) },
-      { id: 'st_2', name: 'Trần Quốc Bảo', role: 'Chuyên viên KOC', phone: '0912 345 678', email: 'quocbao@team.vn', color: '#0891b2', targetVideos: 20, active: true, note: 'Phụ trách nhóm Gia dụng & Đồ công nghệ', createdAt: offsetIso(-80) },
-      { id: 'st_3', name: 'Lê Thảo Vy', role: 'Chuyên viên KOC', phone: '0938 456 789', email: 'thaovy@team.vn', color: '#059669', targetVideos: 20, active: true, note: 'Phụ trách nhóm Mẹ & Bé và Đời sống', createdAt: offsetIso(-60) },
-      { id: 'st_4', name: 'Phạm Gia Huy', role: 'Cộng tác viên Chăm sóc', phone: '0977 567 890', email: 'giahuy@team.vn', color: '#d97706', targetVideos: 15, active: true, note: 'Hỗ trợ theo dõi vận đơn & nhắc nhở KOC Nano', createdAt: offsetIso(-45) }
-    ];
+  const LEGACY_DEMO_RECORDS = {
+    staff: { field: 'email', values: {st_1: 'minhanh@team.vn', st_2: 'quocbao@team.vn', st_3: 'thaovy@team.vn', st_4: 'giahuy@team.vn'} },
+    products: { field: 'sku', values: {pr_1: 'MP-SRM-01', pr_2: 'MP-KCN-02', pr_3: 'GD-XAY-03', pr_4: 'GD-DEN-04', pr_5: 'MB-BINH-05', pr_6: 'SK-TRA-06'} },
+    kocs: { field: 'handle', values: {koc_1: '@halinh.skincare', koc_2: '@minhthu.daily', koc_3: '@khang.desksetup', koc_4: '@bepnhanhiii', koc_5: '@mebong.review', koc_6: '@taman.songkhoe', koc_7: '@ngochan.unbox', koc_8: '@tuankiet.gadget', koc_9: '@yennhi.beauty99', koc_10: '@phuongthao.home'} },
+    samples: { field: 'code', values: {sm_1: 'M-2026-001', sm_2: 'M-2026-002', sm_3: 'M-2026-003', sm_4: 'M-2026-004', sm_5: 'M-2026-005', sm_6: 'M-2026-006', sm_7: 'M-2026-007', sm_8: 'M-2026-008', sm_9: 'M-2026-009', sm_10: 'M-2026-010', sm_11: 'M-2026-011', sm_12: 'M-2026-012', sm_13: 'M-2026-013', sm_14: 'M-2026-014', sm_15: 'M-2026-015', sm_16: 'M-2026-016'} },
+    careLogs: { field: 'content', values: {cl_1: 'Đã nhắn nhắc Minh Thư lên nốt video thứ 2 cho Serum B5. Bạn hẹn cuối tuần này quay bù.', cl_2: 'Gọi 2 lần chưa nghe máy, đã để lại tin nhắn Zalo hỏi tiến độ Trà Thảo Mộc.', cl_3: 'Cảm ơn Bếp Nhà Nhi clip 1 đạt 34K view, đồng thời nhắc nhẹ hạn clip 2 vào ngày mai.', cl_4: 'Gửi thêm 3 hook mở đầu gợi ý cho Kem Chống Nắng, Yến Nhi xác nhận 19h tối nay lên bài.', cl_5: 'Cả 2 video Serum B5 vượt 210K view tổng, đã gửi lời cảm ơn và chốt gửi tiếp Kem Chống Nắng.', cl_6: 'Phương Thảo khen màu bình giữ nhiệt đẹp, muốn nhận thêm Máy Xay Mini để quay vlog sáng.'} },
+  };
 
-    const products = [
-      { id: 'pr_1', sku: 'MP-SRM-01', name: 'Serum Phục Hồi B5 30ml', category: 'Mỹ phẩm', price: 320000, stock: 45, unit: 'chai', active: true, note: 'Sản phẩm chủ lực Q4, hoa hồng 18%', createdAt: offsetIso(-90) },
-      { id: 'pr_2', sku: 'MP-KCN-02', name: 'Kem Chống Nắng Kiềm Dầu SPF50+', category: 'Mỹ phẩm', price: 245000, stock: 60, unit: 'tuýp', active: true, note: 'Dễ quay test thấm nhanh, không nâng tone lố', createdAt: offsetIso(-85) },
-      { id: 'pr_3', sku: 'GD-XAY-03', name: 'Máy Xay Mini Cầm Tay 350ml', category: 'Gia dụng', price: 289000, stock: 28, unit: 'máy', active: true, note: 'Quay video làm sinh tố trong 30 giây rất dễ viral', createdAt: offsetIso(-70) },
-      { id: 'pr_4', sku: 'GD-DEN-04', name: 'Đèn Bàn Chống Cận Cảm Ứng LED', category: 'Gia dụng', price: 350000, stock: 20, unit: 'chiếc', active: true, note: 'Phù hợp KOC góc học tập & setup bàn làm việc', createdAt: offsetIso(-60) },
-      { id: 'pr_5', sku: 'MB-BINH-05', name: 'Bình Giữ Nhiệt Inox 316 500ml', category: 'Đời sống', price: 199000, stock: 55, unit: 'bình', active: true, note: 'Có 4 màu pastel, tặng kèm ống hút silicone', createdAt: offsetIso(-55) },
-      { id: 'pr_6', sku: 'SK-TRA-06', name: 'Trà Thảo Mộc Thanh Nhiệt (Hộp 20 gói)', category: 'Sức khỏe', price: 165000, stock: 80, unit: 'hộp', active: true, note: 'Cần lưu ý không nói quá công dụng chữa bệnh', createdAt: offsetIso(-40) }
-    ];
-
-    const kocs = [
-      { id: 'koc_1', name: 'Hà Linh Review', handle: '@halinh.skincare', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@halinh.skincare', followers: '145K', phone: '0909 111 222', zalo: '0909 111 222', address: 'Quận 3, TP.HCM', niche: 'Mỹ phẩm', tier: 'Mid', staffId: 'st_1', status: 'active', rating: 5, tags: 'Đúng hẹn, Quay đẹp, Ra đơn tốt', note: 'Thích nhận brief rõ USP sản phẩm trước 2 ngày', createdAt: offsetIso(-75) },
-      { id: 'koc_2', name: 'Minh Thư Daily', handle: '@minhthu.daily', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@minhthu.daily', followers: '62K', phone: '0908 222 333', zalo: '0908 222 333', address: 'Bình Thạnh, TP.HCM', niche: 'Mỹ phẩm', tier: 'Micro', staffId: 'st_1', status: 'active', rating: 3, tags: 'Hay trễ hạn, Cần nhắc trước 2 ngày', note: 'Video lên chất lượng tốt nhưng hay quên deadline nếu không nhắn Zalo', createdAt: offsetIso(-68) },
-      { id: 'koc_3', name: 'Khang Setup', handle: '@khang.desksetup', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@khang.desksetup', followers: '88K', phone: '0913 333 444', zalo: '0913 333 444', address: 'Cầu Giấy, Hà Nội', niche: 'Gia dụng', tier: 'Micro', staffId: 'st_2', status: 'active', rating: 5, tags: 'Chuyên nghiệp, Đúng hẹn', note: 'Quay ánh sáng đẹp, thường giao video trước hạn 1-2 ngày', createdAt: offsetIso(-65) },
-      { id: 'koc_4', name: 'Bếp Nhà Nhi', handle: '@bepnhanhiii', platform: 'Facebook Reels', channelUrl: 'https://www.facebook.com/bepnhanhiii', followers: '110K', phone: '0932 444 555', zalo: '0932 444 555', address: 'Hải Châu, Đà Nẵng', niche: 'Gia dụng', tier: 'Mid', staffId: 'st_2', status: 'active', rating: 4, tags: 'Tương tác cao, Gắn giỏ hàng tốt', note: 'Chủ yếu quay cuối tuần, nhắc lịch vào thứ 5', createdAt: offsetIso(-55) },
-      { id: 'koc_5', name: 'Mẹ Bông Chăm Con', handle: '@mebong.review', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@mebong.review', followers: '54K', phone: '0944 555 666', zalo: '0944 555 666', address: 'Thanh Xuân, Hà Nội', niche: 'Mẹ & Bé', tier: 'Micro', staffId: 'st_3', status: 'active', rating: 4, tags: 'Nhiệt tình, Tỷ lệ chuyển đổi cao', note: 'Phản hồi Zalo rất nhanh vào buổi tối sau 20h', createdAt: offsetIso(-50) },
-      { id: 'koc_6', name: 'Tâm An Healthy', handle: '@taman.songkhoe', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@taman.songkhoe', followers: '38K', phone: '0966 666 777', zalo: '0966 666 777', address: 'Thủ Đức, TP.HCM', niche: 'Sức khỏe', tier: 'Micro', staffId: 'st_3', status: 'active', rating: 2, tags: 'Phản hồi chậm, Cần theo sát', note: 'Đợt trước nhận hàng xong bận công tác nên trễ 4 ngày', createdAt: offsetIso(-48) },
-      { id: 'koc_7', name: 'Ngọc Hân Unboxing', handle: '@ngochan.unbox', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@ngochan.unbox', followers: '24K', phone: '0981 777 888', zalo: '0981 777 888', address: 'Ninh Kiều, Cần Thơ', niche: 'Đời sống', tier: 'Nano', staffId: 'st_4', status: 'active', rating: 4, tags: 'Siêng đăng, Dễ hợp tác', note: 'Nhận mẫu đa dạng, phù hợp chạy số lượng lớn', createdAt: offsetIso(-35) },
-      { id: 'koc_8', name: 'Tuấn Kiệt Tech', handle: '@tuankiet.gadget', platform: 'YouTube Shorts', channelUrl: 'https://www.youtube.com/@tuankietgadget', followers: '72K', phone: '0905 888 999', zalo: '0905 888 999', address: 'Quận 7, TP.HCM', niche: 'Gia dụng', tier: 'Micro', staffId: 'st_2', status: 'active', rating: 3, tags: 'Cần gửi kịch bản', note: 'Thường hỏi kỹ thông số kỹ thuật trước khi quay', createdAt: offsetIso(-30) },
-      { id: 'koc_9', name: 'Yến Nhi Beauty', handle: '@yennhi.beauty99', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@yennhi.beauty99', followers: '19K', phone: '0939 999 000', zalo: '0939 999 000', address: 'Biên Hòa, Đồng Nai', niche: 'Mỹ phẩm', tier: 'Nano', staffId: 'st_4', status: 'active', rating: 4, tags: 'Tiềm năng, Phản hồi nhanh', note: 'Mới hợp tác đợt đầu, giọng nói tự nhiên', createdAt: offsetIso(-20) },
-      { id: 'koc_10', name: 'Phương Thảo Living', handle: '@phuongthao.home', platform: 'TikTok', channelUrl: 'https://www.tiktok.com/@phuongthao.home', followers: '95K', phone: '0918 123 789', zalo: '0918 123 789', address: 'Hoàn Kiếm, Hà Nội', niche: 'Đời sống', tier: 'Mid', staffId: 'st_1', status: 'active', rating: 5, tags: 'Đúng hẹn, Hình ảnh sang', note: 'Ưu tiên gửi sản phẩm mới sớm', createdAt: offsetIso(-42) }
-    ];
-
-    const samples = [
-      // Quá hạn (Overdue)
-      {
-        id: 'sm_1', code: 'M-2026-001', kocId: 'koc_2', productId: 'pr_1', staffId: 'st_1',
-        qtySent: 2, qtyReceived: 2, shippingStatus: 'received', trackingCode: 'SPX991201',
-        sentDate: offsetDate(-14), receivedDate: offsetDate(-11), deadline: offsetDate(-3),
-        videosRequired: 2,
-        videos: [{ id: 'v_1', url: 'https://www.tiktok.com/@minhthu.daily/video/74011', postedDate: offsetDate(-6), platform: 'TikTok', views: 18400, note: 'Video 1 đã lên, còn thiếu 1 video review sau 7 ngày' }],
-        priority: 'high', cancelled: false, lastRemindedAt: offsetIso(-2),
-        note: 'Cam kết 2 video (unbox + review sau 7 ngày)', createdAt: offsetIso(-14), updatedAt: offsetIso(-2)
-      },
-      {
-        id: 'sm_2', code: 'M-2026-002', kocId: 'koc_6', productId: 'pr_6', staffId: 'st_3',
-        qtySent: 2, qtyReceived: 2, shippingStatus: 'received', trackingCode: 'GHN883421',
-        sentDate: offsetDate(-15), receivedDate: offsetDate(-12), deadline: offsetDate(-4),
-        videosRequired: 2, videos: [],
-        priority: 'high', cancelled: false, lastRemindedAt: offsetIso(-5),
-        note: 'KOC báo đang quay nhưng chưa gửi link, cần gọi xác nhận', createdAt: offsetIso(-15), updatedAt: offsetIso(-5)
-      },
-      {
-        id: 'sm_3', code: 'M-2026-003', kocId: 'koc_8', productId: 'pr_4', staffId: 'st_2',
-        qtySent: 1, qtyReceived: 1, shippingStatus: 'received', trackingCode: 'GHTK772310',
-        sentDate: offsetDate(-12), receivedDate: offsetDate(-9), deadline: offsetDate(-1),
-        videosRequired: 1, videos: [],
-        priority: 'high', cancelled: false, lastRemindedAt: '',
-        note: 'Chưa thấy phản hồi từ hôm nhận hàng', createdAt: offsetIso(-12), updatedAt: offsetIso(-9)
-      },
-      // Sắp đến hạn (Due soon: 0..3 days)
-      {
-        id: 'sm_4', code: 'M-2026-004', kocId: 'koc_4', productId: 'pr_3', staffId: 'st_2',
-        qtySent: 2, qtyReceived: 2, shippingStatus: 'received', trackingCode: 'SPX992311',
-        sentDate: offsetDate(-8), receivedDate: offsetDate(-6), deadline: offsetDate(1),
-        videosRequired: 2,
-        videos: [{ id: 'v_2', url: 'https://www.facebook.com/reel/882101', postedDate: offsetDate(-2), platform: 'Facebook Reels', views: 34200, note: 'Clip 1 lên xu hướng tốt' }],
-        priority: 'normal', cancelled: false, lastRemindedAt: offsetIso(-1),
-        note: 'Còn 1 video công thức sinh tố bơ', createdAt: offsetIso(-8), updatedAt: offsetIso(-1)
-      },
-      {
-        id: 'sm_5', code: 'M-2026-005', kocId: 'koc_7', productId: 'pr_5', staffId: 'st_4',
-        qtySent: 2, qtyReceived: 2, shippingStatus: 'received', trackingCode: 'GHN884120',
-        sentDate: offsetDate(-7), receivedDate: offsetDate(-5), deadline: offsetDate(2),
-        videosRequired: 2, videos: [],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'Gửi 2 màu hồng & kem', createdAt: offsetIso(-7), updatedAt: offsetIso(-5)
-      },
-      {
-        id: 'sm_6', code: 'M-2026-006', kocId: 'koc_9', productId: 'pr_2', staffId: 'st_4',
-        qtySent: 1, qtyReceived: 1, shippingStatus: 'received', trackingCode: 'SPX994500',
-        sentDate: offsetDate(-6), receivedDate: offsetDate(-3), deadline: offsetDate(0),
-        videosRequired: 1, videos: [],
-        priority: 'high', cancelled: false, lastRemindedAt: offsetIso(-1),
-        note: 'Hạn chót hôm nay, KOC hẹn 19h đăng', createdAt: offsetIso(-6), updatedAt: offsetIso(-1)
-      },
-      // Nhận mẫu lâu chưa lên video (Stale received, deadline still > 3 days)
-      {
-        id: 'sm_7', code: 'M-2026-007', kocId: 'koc_5', productId: 'pr_5', staffId: 'st_3',
-        qtySent: 1, qtyReceived: 1, shippingStatus: 'received', trackingCode: 'GHN881102',
-        sentDate: offsetDate(-10), receivedDate: offsetDate(-7), deadline: offsetDate(5),
-        videosRequired: 1, videos: [],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'Đã nhận 7 ngày nhưng chưa quay nháp', createdAt: offsetIso(-10), updatedAt: offsetIso(-7)
-      },
-      // Đang giao quá lâu (Stale shipping)
-      {
-        id: 'sm_8', code: 'M-2026-008', kocId: 'koc_2', productId: 'pr_2', staffId: 'st_1',
-        qtySent: 1, qtyReceived: 0, shippingStatus: 'shipping', trackingCode: 'GHTK661029',
-        sentDate: offsetDate(-6), receivedDate: '', deadline: offsetDate(6),
-        videosRequired: 1, videos: [],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'Cần kiểm tra bưu tá giao hàng', createdAt: offsetIso(-6), updatedAt: offsetIso(-6)
-      },
-      // Đang giao bình thường & Chờ gửi
-      {
-        id: 'sm_9', code: 'M-2026-009', kocId: 'koc_1', productId: 'pr_2', staffId: 'st_1',
-        qtySent: 2, qtyReceived: 0, shippingStatus: 'shipping', trackingCode: 'SPX998712',
-        sentDate: offsetDate(-2), receivedDate: '', deadline: offsetDate(8),
-        videosRequired: 2, videos: [],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'Đợt chiến dịch Mega Sale giữa tháng', createdAt: offsetIso(-2), updatedAt: offsetIso(-2)
-      },
-      {
-        id: 'sm_10', code: 'M-2026-010', kocId: 'koc_10', productId: 'pr_3', staffId: 'st_1',
-        qtySent: 1, qtyReceived: 0, shippingStatus: 'pending', trackingCode: '',
-        sentDate: todayStr(), receivedDate: '', deadline: offsetDate(12),
-        videosRequired: 1, videos: [],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'Kho chuẩn bị đóng gói chiều nay', createdAt: offsetIso(0), updatedAt: offsetIso(0)
-      },
-      // Đang chờ quay (bình thường)
-      {
-        id: 'sm_11', code: 'M-2026-011', kocId: 'koc_3', productId: 'pr_4', staffId: 'st_2',
-        qtySent: 1, qtyReceived: 1, shippingStatus: 'received', trackingCode: 'SPX995111',
-        sentDate: offsetDate(-4), receivedDate: offsetDate(-2), deadline: offsetDate(7),
-        videosRequired: 1, videos: [],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'KOC đã nhận và duyệt góc quay', createdAt: offsetIso(-4), updatedAt: offsetIso(-2)
-      },
-      // Đã hoàn thành (Completed)
-      {
-        id: 'sm_12', code: 'M-2026-012', kocId: 'koc_1', productId: 'pr_1', staffId: 'st_1',
-        qtySent: 2, qtyReceived: 2, shippingStatus: 'received', trackingCode: 'SPX980112',
-        sentDate: offsetDate(-24), receivedDate: offsetDate(-21), deadline: offsetDate(-10),
-        videosRequired: 2,
-        videos: [
-          { id: 'v_3', url: 'https://www.tiktok.com/@halinh.skincare/video/73901', postedDate: offsetDate(-14), platform: 'TikTok', views: 128500, note: 'Bùng đơn ngày đầu' },
-          { id: 'v_4', url: 'https://www.tiktok.com/@halinh.skincare/video/73955', postedDate: offsetDate(-11), platform: 'TikTok', views: 84200, note: 'Video trả lời bình luận' }
-        ],
-        priority: 'normal', cancelled: false, lastRemindedAt: offsetIso(-15),
-        note: 'Hoàn thành trước hạn, hiệu quả chuyển đổi rất cao', createdAt: offsetIso(-24), updatedAt: offsetIso(-11)
-      },
-      {
-        id: 'sm_13', code: 'M-2026-013', kocId: 'koc_3', productId: 'pr_3', staffId: 'st_2',
-        qtySent: 1, qtyReceived: 1, shippingStatus: 'received', trackingCode: 'GHN871222',
-        sentDate: offsetDate(-20), receivedDate: offsetDate(-17), deadline: offsetDate(-7),
-        videosRequired: 1,
-        videos: [{ id: 'v_5', url: 'https://www.tiktok.com/@khang.desksetup/video/73812', postedDate: offsetDate(-9), platform: 'TikTok', views: 67300, note: 'Đúng hạn, góc quay nét' }],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'Rất hài lòng', createdAt: offsetIso(-20), updatedAt: offsetIso(-9)
-      },
-      {
-        id: 'sm_14', code: 'M-2026-014', kocId: 'koc_5', productId: 'pr_6', staffId: 'st_3',
-        qtySent: 2, qtyReceived: 2, shippingStatus: 'received', trackingCode: 'GHN872333',
-        sentDate: offsetDate(-22), receivedDate: offsetDate(-19), deadline: offsetDate(-8),
-        videosRequired: 2,
-        videos: [
-          { id: 'v_6', url: 'https://www.tiktok.com/@mebong.review/video/73711', postedDate: offsetDate(-12), platform: 'TikTok', views: 41200, note: 'Video 1' },
-          { id: 'v_7', url: 'https://www.tiktok.com/@mebong.review/video/73789', postedDate: offsetDate(-8), platform: 'TikTok', views: 38900, note: 'Video 2 đúng hạn' }
-        ],
-        priority: 'normal', cancelled: false, lastRemindedAt: offsetIso(-10),
-        note: 'Đạt KPI tốt', createdAt: offsetIso(-22), updatedAt: offsetIso(-8)
-      },
-      {
-        id: 'sm_15', code: 'M-2026-015', kocId: 'koc_10', productId: 'pr_5', staffId: 'st_1',
-        qtySent: 2, qtyReceived: 2, shippingStatus: 'received', trackingCode: 'SPX981990',
-        sentDate: offsetDate(-18), receivedDate: offsetDate(-15), deadline: offsetDate(-5),
-        videosRequired: 2,
-        videos: [
-          { id: 'v_8', url: 'https://www.tiktok.com/@phuongthao.home/video/73991', postedDate: offsetDate(-9), platform: 'TikTok', views: 92000, note: 'Clip mở hộp aesthetic' },
-          { id: 'v_9', url: 'https://www.tiktok.com/@phuongthao.home/video/74020', postedDate: offsetDate(-6), platform: 'TikTok', views: 54100, note: 'Clip test giữ đá 12 tiếng' }
-        ],
-        priority: 'normal', cancelled: false, lastRemindedAt: '',
-        note: 'Nên ưu tiên gửi thêm mẫu gia dụng', createdAt: offsetIso(-18), updatedAt: offsetIso(-6)
-      },
-      {
-        id: 'sm_16', code: 'M-2026-016', kocId: 'koc_7', productId: 'pr_6', staffId: 'st_4',
-        qtySent: 1, qtyReceived: 1, shippingStatus: 'received', trackingCode: 'GHN875511',
-        sentDate: offsetDate(-19), receivedDate: offsetDate(-16), deadline: offsetDate(-6),
-        videosRequired: 1,
-        videos: [{ id: 'v_10', url: 'https://www.tiktok.com/@ngochan.unbox/video/73650', postedDate: offsetDate(-4), platform: 'TikTok', views: 19200, note: 'Đăng trễ 2 ngày do ốm nhưng có báo trước' }],
-        priority: 'normal', cancelled: false, lastRemindedAt: offsetIso(-6),
-        note: 'Có chủ động báo xin lùi 2 ngày', createdAt: offsetIso(-19), updatedAt: offsetIso(-4)
-      }
-    ];
-
-    const careLogs = [
-      { id: 'cl_1', kocId: 'koc_2', sampleId: 'sm_1', staffId: 'st_1', type: 'reminder', channel: 'Zalo', content: 'Đã nhắn nhắc Minh Thư lên nốt video thứ 2 cho Serum B5. Bạn hẹn cuối tuần này quay bù.', createdAt: offsetIso(-2, -3) },
-      { id: 'cl_2', kocId: 'koc_6', sampleId: 'sm_2', staffId: 'st_3', type: 'issue', channel: 'Điện thoại', content: 'Gọi 2 lần chưa nghe máy, đã để lại tin nhắn Zalo hỏi tiến độ Trà Thảo Mộc.', createdAt: offsetIso(-5, -2) },
-      { id: 'cl_3', kocId: 'koc_4', sampleId: 'sm_4', staffId: 'st_2', type: 'care', channel: 'Zalo', content: 'Cảm ơn Bếp Nhà Nhi clip 1 đạt 34K view, đồng thời nhắc nhẹ hạn clip 2 vào ngày mai.', createdAt: offsetIso(-1, -4) },
-      { id: 'cl_4', kocId: 'koc_9', sampleId: 'sm_6', staffId: 'st_4', type: 'reminder', channel: 'Zalo', content: 'Gửi thêm 3 hook mở đầu gợi ý cho Kem Chống Nắng, Yến Nhi xác nhận 19h tối nay lên bài.', createdAt: offsetIso(-1, -1) },
-      { id: 'cl_5', kocId: 'koc_1', sampleId: 'sm_12', staffId: 'st_1', type: 'milestone', channel: 'Zalo', content: 'Cả 2 video Serum B5 vượt 210K view tổng, đã gửi lời cảm ơn và chốt gửi tiếp Kem Chống Nắng.', createdAt: offsetIso(-10, -2) },
-      { id: 'cl_6', kocId: 'koc_10', sampleId: 'sm_15', staffId: 'st_1', type: 'feedback', channel: 'Zalo', content: 'Phương Thảo khen màu bình giữ nhiệt đẹp, muốn nhận thêm Máy Xay Mini để quay vlog sáng.', createdAt: offsetIso(-4, -5) }
-    ];
-
-    return {
-      version: 1,
-      settings: {
-        workspaceName: 'KOC Affiliate Hub',
-        dueSoonDays: 3,
-        staleReceivedDays: 5,
-        reminderTemplate: DEFAULT_TEMPLATE,
-        theme: 'light'
-      },
-      staff,
-      products,
-      kocs,
-      samples,
-      careLogs,
-      trendDecisions: {},
-      customTrends: [],
-      cachedTrendFeed: null,
-      productEvaluations: {},
-      sampleRequests: [],
-      shops: [],
-      contracts: [],
-      feeAgreements: [],
-      affiliateOrders: [],
-      contentStudio: [],
-      meta: { updatedAt: '' }
-    };
+  function withoutLegacyDemo(data) {
+    Object.entries(LEGACY_DEMO_RECORDS).forEach(([collection, { field, values }]) => {
+      if (!Array.isArray(data[collection])) return;
+      data[collection] = data[collection].filter(row =>
+        !row || !Object.hasOwn(values, row.id) || row[field] !== values[row.id]
+      );
+    });
+    return data;
   }
 
   let db = loadDB();
@@ -2056,14 +1853,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
   function loadDB() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        const demo = createDemoData();
-        saveRaw(demo);
-        return demo;
-      }
+      if (!raw) return createEmptyData();
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') throw new Error('Invalid DB');
-      return {
+      return withoutLegacyDemo({
         version: 1,
         settings: Object.assign({
           workspaceName: 'Trang Trần · KOC Hub',
@@ -2102,11 +1895,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : [],
         deletedIds: (parsed.deletedIds && typeof parsed.deletedIds === 'object') ? parsed.deletedIds : {},
         meta: (parsed.meta && typeof parsed.meta === 'object') ? parsed.meta : { updatedAt: '' }
-      };
+      });
     } catch (e) {
-      const demo = createDemoData();
-      saveRaw(demo);
-      return demo;
+      return createEmptyData();
     }
   }
 
@@ -3459,6 +3250,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                           ${s.trackingCode ? `<span style="cursor:pointer" title="Bấm để copy mã vận đơn" onclick="copyTextQuick('${esc(tcdInfo.line)}','Đã copy ${esc(tcdInfo.line)}!')">VĐ: <b>${esc(s.trackingCode)}</b>${carCode ? ' (' + esc(carCode) + ')' : ''}</span> · ` : ''}
                           ${s.shippingStatus === 'received' && s.receivedDate ? 'Nhận: ' + fmtDate(s.receivedDate) : 'Gửi: ' + fmtDate(s.sentDate)}
                         </div>
+                        ${s.lastTrackingStatus ? `<div class="cell-sub">${esc(s.lastTrackingStatus)} · ${fmtDate(s.lastTrackingCheckedAt)}</div>` : ''}
                       </td>
                       <td>
                         ${partnerStatusBadge(s, m)}
@@ -3530,6 +3322,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                 </div>
                 <div class="m-card-grid">
                   <div class="m-card-kv"><span class="k">Trạng thái đơn</span><span class="v">${shippingBadge(s.shippingStatus)}</span></div>
+                  ${s.lastTrackingStatus ? `<div class="m-card-kv"><span class="k">Hãng vận chuyển</span><span class="v">${esc(s.lastTrackingStatus)} · ${fmtDate(s.lastTrackingCheckedAt)}</span></div>` : ''}
                   <div class="m-card-kv"><span class="k">Mã vận đơn</span><span class="v">${s.trackingCode ? `${esc(s.trackingCode)} ${tcdInfo.supported ? `<a href="javascript:void(0)" onclick="openTraCuuDonSingle('${esc(s.id)}')">[tracuudon.vn]</a>` : (trackUrl ? `<a href="${esc(trackUrl)}" target="_blank" rel="noopener noreferrer">[Tra ${esc(carCode || 'VĐ')}]</a>` : '')}` : 'Chưa có'}</span></div>
                   <div class="m-card-kv"><span class="k">Partner Center</span><span class="v">${partnerStatusBadge(s, m)}</span></div>
                   <div class="m-card-kv"><span class="k">Tiến độ Video</span><span class="v num">${m.videosPosted}/${m.videosRequired} video</span></div>
@@ -6538,7 +6331,6 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px dashed var(--border)">
-          <button type="button" class="btn btn-sm btn-warning" onclick="resetDemoData()">Nạp lại dữ liệu mẫu minh họa</button>
           <button type="button" class="btn btn-sm btn-danger" onclick="clearAllData()">Xóa trắng toàn bộ dữ liệu</button>
         </div>
       </div>
@@ -6586,7 +6378,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           throw new Error('Cấu trúc JSON không hợp lệ');
         }
         if (!confirm('Khôi phục dữ liệu từ file này sẽ ghi đè dữ liệu hiện tại. Bạn có chắc chắn?')) return;
-        db = Object.assign(createEmptyData(), parsed);
+        db = withoutLegacyDemo(Object.assign(createEmptyData(), parsed));
         saveDB();
         applyTheme();
         closeModal();
@@ -6597,18 +6389,6 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       }
     };
     reader.readAsText(file);
-  };
-
-  window.resetDemoData = function() {
-    if (!confirm('Nạp lại bộ dữ liệu mẫu minh họa? Dữ liệu hiện tại sẽ bị thay thế.')) return;
-    const curTheme = db.settings.theme;
-    db = createDemoData();
-    db.settings.theme = curTheme;
-    ui.globalStaffId = '';
-    saveDB();
-    closeModal();
-    renderApp();
-    showToast('Đã khôi phục bộ dữ liệu mẫu minh họa.', 'success');
   };
 
   window.clearAllData = function() {
@@ -6652,7 +6432,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       rows = items.map(it => {
         const st = getTrendStatus(it.id);
         const stLabel = st === 'approved' ? 'Đã duyệt' : st === 'dismissed' ? 'Đã bỏ qua' : 'Chờ duyệt';
-        return [it.id, it.date || '', it.slot || '', it.week || '', it.type === 'sample_pick' ? 'Gợi ý nhập mẫu KOC' : 'Bán chạy / Tăng trưởng', it.category || '', it.sku || '', it.name || '', it.shopName || '', it.price || 0, it.commissionPct || 0, it.salesSignal || '', it.growthPct || 0, it.score || 0, stLabel, it.analysis || '', it.videoHook || '', it.source || '', it.productUrl || '', it.imageUrl || ''];
+        return [it.id, it.date || '', it.slot || '', it.week || '', it.type === 'sample_pick' ? 'Gợi ý nhập mẫu KOC' : 'Bán chạy / Tăng trưởng', it.category || '', it.sku || '', it.name || '', it.shopName || '', it.price || 0, it.commissionPct || 0, it.salesSignal || '', it.growthPct ?? '', it.score ?? '', stLabel, it.analysis || '', it.videoHook || '', it.source || '', it.productUrl || '', it.imageUrl || ''];
       });
       filename = `xu-huong-tiktok-${todayStr()}.csv`;
     } else {
@@ -6790,11 +6570,11 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           db.cachedTrendFeed = data;
           window._loadedTrendsFeed = data.items;
           saveDB(true);
-          if (manual) showToast(`Đã tải bản cập nhật mới nhất (${data.items.length} sản phẩm xu hướng).`, 'success');
+          if (manual) showToast(`Đã tải dữ liệu nguồn (${data.items.length} sản phẩm xu hướng).`, 'success');
         }
       })
       .catch(() => {
-        if (manual) showToast('Đang dùng dữ liệu lưu cục bộ (mở qua link GitHub Pages để tự động nhận cập nhật 08:00 & 14:00).', 'warning');
+        if (manual) showToast('Chưa tải được dữ liệu nguồn. App hiển thị dữ liệu đã lưu nếu có.', 'warning');
       })
       .finally(() => {
         ui.trendLoading = false;
@@ -7040,7 +6820,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       <div class="trend-banner">
         <div style="min-width:240px;flex:1">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
-            <span class="badge badge-primary">${ico('clock', 12)} Lịch tự động: 08:00 &amp; 14:00 hằng ngày</span>
+            <span class="badge badge-primary">${ico('clock', 12)} Ảnh chụp dữ liệu · xem ngày cập nhật</span>
             <span class="badge badge-warning num">${pendingTotal} đề xuất chờ duyệt</span>
             ${feed.lastUpdated ? `<span style="font-size:12px;color:var(--text-3)">Cập nhật: ${fmtDateTime(feed.lastUpdated)}</span>` : ''}
           </div>
@@ -7085,13 +6865,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const status = getTrendStatus(it.id);
     const evKey = it.sku || it.id;
     const ev = getProductEval(evKey);
-    const displayScore = ev ? ev.totalScore : (it.score || 85);
+    const displayScore = ev ? ev.totalScore : it.score;
     const scoreCls = displayScore >= 85 ? '' : 'mid';
     const isPick = it.type === 'sample_pick';
     const link = safeUrl(it.productUrl);
     const pid = extractTikTokProductId(it.sku) || extractTikTokProductId(it.productUrl) || '';
     const tapMatch = (pid && typeof tapState !== 'undefined' && tapState.pidCache) ? tapState.pidCache[pid] : null;
-    const baseComm = (ev && ev.baseCommPct !== undefined && ev.baseCommPct !== '') ? Number(ev.baseCommPct) : (tapMatch && tapMatch.tapPct !== null ? tapMatch.tapPct : (Number(it.commissionPct) || 0));
+    const baseComm = (ev && ev.baseCommPct !== undefined && ev.baseCommPct !== '') ? Number(ev.baseCommPct) : (tapMatch && tapMatch.tapPct !== null ? tapMatch.tapPct : (it.commissionPct == null || it.commissionPct === '' ? null : Number(it.commissionPct)));
     const adsComm = (ev && ev.adsCommPct !== undefined && ev.adsCommPct !== '') ? Number(ev.adsCommPct) : (tapMatch && tapMatch.adsPct !== null ? tapMatch.adsPct : (it.shopAdsPct !== null && it.shopAdsPct !== undefined ? Number(it.shopAdsPct) : null));
     const baseOk = baseComm > 10;
     const adsOk = adsComm !== null && adsComm > 3;
@@ -7116,7 +6896,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
             ${tapBadge}
             ${evalBadge}
           </div>
-          <span class="trend-score num ${scoreCls}" title="Điểm đánh giá tổng hợp">${displayScore}/100</span>
+          ${displayScore == null ? '<span class="cell-sub">Chưa có điểm đánh giá</span>' : `<span class="trend-score num ${scoreCls}" title="Điểm đánh giá nội bộ">${esc(displayScore)}/100</span>`}
         </div>
 
         <div class="trend-prod-head">
@@ -7160,7 +6940,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
         <div class="trend-metrics-row num">
           <div><span class="k">Giá bán</span><span class="v">${fmtMoney(it.price)}</span></div>
-          <div><span class="k">HH cơ bản (&gt;10%)</span><span class="v" style="color:${baseOk ? 'var(--success)' : 'var(--warning)'}">${baseComm}% ${baseOk ? '✓' : ''}</span></div>
+          <div><span class="k">HH cơ bản (&gt;10%)</span><span class="v" style="color:${baseOk ? 'var(--success)' : 'var(--warning)'}">${baseComm == null ? 'Chưa có dữ liệu' : baseComm + '%'} ${baseOk ? '✓' : ''}</span></div>
           <div><span class="k">HH QC Ads (&gt;3%)</span><span class="v" style="color:${adsOk ? 'var(--success)' : 'var(--text-3)'}">${adsComm !== null ? adsComm + '%' + (adsOk ? ' ✓' : '') : 'Chưa rõ'}</span></div>
         </div>
 
@@ -7364,13 +7144,14 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
       const sku = cols[1] || ('PC-' + Date.now().toString(36).toUpperCase().slice(-4) + '-' + (i + 1));
       const category = mapPartnerCategory(cols[2] || name);
       const price = Number(String(cols[3] || '0').replace(/[^\d]/g, '')) || 0;
-      const comm = Number(String(cols[4] || '15').replace(/[^\d.]/g, '')) || 15;
+      const commissionText = (cols[4] || '').replace(/%$/, '').trim().replace(',', '.');
+      const comm = /^\d+(?:\.\d+)?$/.test(commissionText) && Number(commissionText) <= 100 ? Number(commissionText) : null;
       const signal = cols[5] || 'Nhập từ TikTok Shop Partner Center';
-      const growthMatch = String(signal).match(/(\d+)\s*%/);
-      const growthPct = growthMatch ? Number(growthMatch[1]) : 100;
+      const growthMatch = signal.match(/(?:tăng trưởng|growth)\s*[:=]?\s*([+-]?\d+(?:[.,]\d+)?)\s*%/i);
+      const growthPct = growthMatch ? Number(growthMatch[1].replace(',', '.')) : null;
       const productUrl = cols[6] || '';
       const imageUrl = cols[7] || '';
-      const scored = computeTrendScore(price, comm, growthPct);
+      const scored = price > 0 && comm != null && growthPct != null ? computeTrendScore(price, comm, growthPct) : null;
 
       db.customTrends.unshift({
         id: uid('tr_pc'),
@@ -7386,9 +7167,9 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
         commissionPct: comm,
         salesSignal: signal,
         growthPct,
-        score: scored.score,
-        criteria: scored.criteria,
-        analysis: `Nhập trực tiếp từ TikTok Shop Partner Center · Hoa hồng ${comm}% · Giá ${fmtMoney(price)}.`,
+        score: scored?.score ?? null,
+        criteria: scored?.criteria ?? [],
+        analysis: `Nhập trực tiếp từ TikTok Shop Partner Center · Hoa hồng ${comm == null ? 'chưa có dữ liệu' : comm + '%'} · Giá ${price > 0 ? fmtMoney(price) : 'chưa có dữ liệu'}.`,
         videoHook: '',
         productUrl,
         imageUrl,
@@ -7641,7 +7422,7 @@ Máy Hút Bụi Mini 2in1, TT-992, Gia dụng, 265000, 15, +120% / 4100 đơn,">
     if (!remoteData || typeof remoteData !== 'object') return;
     const prevCachedFeed = db.cachedTrendFeed;
     const curTheme = db.settings && db.settings.theme;
-    db = Object.assign(createEmptyData(), remoteData);
+    db = withoutLegacyDemo(Object.assign(createEmptyData(), remoteData));
     db.cachedTrendFeed = prevCachedFeed || remoteTrendFeed || null;
     if (!db.settings) db.settings = {};
     if (curTheme) db.settings.theme = curTheme;
@@ -11043,7 +10824,7 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
           <textarea class="form-control" name="pasteText" rows="7" required placeholder="Dán kết quả từ tracuudon.vn vào đây (VD: 159498332527 - Giao thành công / Đã phát thành công / Đang vận chuyển)..."></textarea>
         </div>
         <div style="margin-top:8px;padding:9px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--text-2);line-height:1.5">
-          🛡️ <b>Lưu ý minh bạch:</b> Trang <code>tracuudon.vn</code> có lớp chống bot Cloudflare Turnstile nên trình duyệt không thể tự cào ngầm. Để <b>tự động 100% không cần mở web ngoài</b>, anh/chị có thể cấp <b>Token API chính thức của Viettel Post (app ViettelPost) / GHN / GHTK / TrackingMore</b> để em cắm chạy tự động mỗi 1 giờ trên Supabase Edge Function.
+          🛡️ <b>Lưu ý minh bạch:</b> Trang <code>tracuudon.vn</code> có lớp chống bot Cloudflare Turnstile nên trình duyệt không thể tự cào ngầm. App chỉ tự đồng bộ từ hãng khi dịch vụ tra cứu trả dữ liệu. Mỗi dòng dán cần chứa cả mã vận đơn và trạng thái của chính đơn đó.
         </div>
       </form>
     `;
@@ -11060,10 +10841,12 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
     if (!rawText.trim()) return;
 
     const lines = rawText.split(/\r?\n/);
+    const knownCodes = [...new Set((db.contracts || []).map(c => cleanTrackingCode(c.contractTrackingCode)).filter(code => /^[A-Z0-9]{6,}$/.test(code)))];
+    const codePatterns = new Map(knownCodes.map(code => [code, new RegExp('(?:^|[^A-Z0-9])' + code + '(?=$|[^A-Z0-9])', 'i')]));
     const nowIso = new Date().toISOString();
     const today = todayStr();
-    const deliveredRe = /(giao\s*th[àa]nh\s*c[ôo]ng|ph[áa]t\s*th[àa]nh\s*c[ôo]ng|đ[ãa]\s*giao(\s*h[àa]ng)?|đ[ãa]\s*ph[áa]t|ho[àa]n\s*t[ấa]t\s*giao|ng[ườu][ờo]i\s*nh[ậa]n\s*đ[ãa]\s*nh[ậa]n|delivered|signed|completed)/i;
-    const failedRe = /(ho[àa]n\s*h[àa]ng|chuy[ểe]n\s*ho[àa]n|tr[ảa]\s*l[ạa]i|giao\s*kh[ôo]ng\s*th[àa]nh\s*c[ôo]ng|ph[áa]t\s*kh[ôo]ng\s*th[àa]nh\s*c[ôo]ng|th[ấa]t\s*b[ạa]i|h[ủu]y\s*đ[ơo]n|returned|failed)/i;
+    const deliveredRe = /(giao\s*th[àa]nh\s*c[ôo]ng|ph[áa]t\s*th[àa]nh\s*c[ôo]ng|ho[àa]n\s*t[ấa]t\s*giao|ng[ườu][ờo]i\s*nh[ậa]n\s*đ[ãa]\s*nh[ậa]n|delivered|signed|completed)/i;
+    const failedRe = /(ho[àa]n\s*h[àa]ng|chuy[ểe]n\s*ho[àa]n|tr[ảa]\s*l[ạa]i|giao(?:\s*h[àa]ng)?\s*kh[ôo]ng\s*th[àa]nh\s*c[ôo]ng|ph[áa]t\s*kh[ôo]ng\s*th[àa]nh\s*c[ôo]ng|th[ấa]t\s*b[ạa]i|h[ủu]y\s*đ[ơo]n|returned|failed)/i;
     const transitRe = /(đang\s*v[ậa]n\s*chuy[ểe]n|đang\s*giao|đang\s*ph[áa]t|đ[ãa]\s*l[ấa]y\s*h[àa]ng|nh[ậa]p\s*kho|xu[ấa]t\s*kho|trung\s*chuy[ểe]n|in\s*transit|shipping)/i;
 
     let matchedContracts = 0;
@@ -11076,45 +10859,48 @@ Product ID, Creator Username, Videos, Video direct GMV, Orders
       const code = cleanTrackingCode(c.contractTrackingCode);
       if (!code || code.length < 6) return;
 
-      // Find all lines mentioning this tracking code and inspect surrounding +/- 4 lines
-      const hitIdx = [];
-      lines.forEach((ln, idx) => {
-        if (cleanTrackingCode(ln).includes(code) || ln.toUpperCase().includes(code)) hitIdx.push(idx);
-      });
-      if (!hitIdx.length) return;
+      // Require a status on the same line as this exact code.
+      if (!/^[A-Z0-9]+$/.test(code)) return;
+      const matches = lines.filter(line => codePatterns.get(code).test(line) &&
+        !knownCodes.some(other => other !== code && codePatterns.get(other).test(line)));
+      if (!matches.length) return;
+      const states = new Set(matches.map(line => {
+        if (failedRe.test(line)) return 'failed';
+        if (deliveredRe.test(line)) return 'delivered';
+        if (transitRe.test(line)) return 'transit';
+        return 'unknown';
+      }).filter(state => state !== 'unknown'));
+      if (states.size !== 1) return;
+      const state = [...states][0];
       matchedContracts++;
 
-      const contextText = hitIdx.map(i => lines.slice(Math.max(0, i - 1), Math.min(lines.length, i + 6)).join(' · ')).join(' | ');
       c.lastTrackingCheckedAt = nowIso;
 
-      if (deliveredRe.test(contextText)) {
+      if (state === 'delivered') {
         const wasReceived = Boolean(c.kocReceivedContract);
         c.contractSent = true;
         c.kocReceivedContract = true;
-        if (!c.receivedAt) c.receivedAt = nowIso;
-        c.lastTrackingStatus = `✓ Đã giao thành công (${fmtDate(today)})`;
+        c.contractShippingStatus = 'received';
+        c.lastTrackingStatus = `✓ Đã giao thành công · kiểm tra ${fmtDate(today)}`;
         c.trackingAlert = '';
         c.updatedAt = nowIso;
         if (!wasReceived) newlyReceived.push(c);
-      } else if (failedRe.test(contextText)) {
+      } else if (state === 'failed') {
         c.lastTrackingStatus = `🔴 Giao thất bại / Hoàn hàng (${fmtDate(today)})`;
         c.trackingAlert = 'failed';
         c.updatedAt = nowIso;
         failedAlerts.push(c);
-      } else if (transitRe.test(contextText)) {
+      } else {
         c.contractSent = true;
         c.lastTrackingStatus = `🚚 Đang vận chuyển (${fmtDate(today)})`;
         c.trackingAlert = '';
         c.updatedAt = nowIso;
         stillTransit.push(c);
-      } else {
-        c.lastTrackingStatus = `Đã kiểm tra (${fmtDate(today)}) — chưa thấy trạng thái Giao thành công`;
-        c.updatedAt = nowIso;
       }
     });
 
     if (!matchedContracts) {
-      showToast('Không tìm thấy mã vận đơn hợp đồng nào khớp trong đoạn nội dung vừa dán. Hãy đảm bảo đã copy cả mã vận đơn & trạng thái từ tracuudon.vn!', 'warning');
+      showToast('Chưa có trạng thái xác nhận. Hãy dán mã vận đơn và trạng thái trên cùng một dòng cho mỗi đơn.', 'warning');
       return;
     }
 
