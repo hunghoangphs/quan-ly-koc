@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trang Trần">
-<meta name="koc-app-release" content="20261214.02">
+<meta name="koc-app-release" content="20261214.03">
 <link rel="manifest" href="./manifest.webmanifest?v=2">
 <link rel="apple-touch-icon" href="./icon-192.png?v=2">
 <link rel="icon" type="image/png" href="./icon-192.png?v=2">
@@ -1588,9 +1588,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=10"></script>
+<script src="./supabase-bridge.js?v=11"></script>
 <script src="./koc-discovery.js?v=2"></script>
-<script src="./shop-storefront.js?v=5"></script>
+<script src="./shop-storefront.js?v=6"></script>
 <script>
 (function() {
   'use strict';
@@ -1941,6 +1941,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       shipping: '',
       progress: '',
       productId: '',
+      kocId: '',
+      video: '',
       partner: ''
     },
     kocFilters: {
@@ -1978,7 +1980,6 @@ textarea.form-control { resize: vertical; min-height: 76px; }
   function computeSampleMetrics(sample) {
     const today = todayStr();
     const dueSoonDays = Number(db.settings.dueSoonDays) || 3;
-    const staleDays = Number(db.settings.staleReceivedDays) || 5;
 
     const cancelled = Boolean(sample.cancelled || sample.shippingStatus === 'returned');
     const qtySent = Math.max(0, Number(sample.qtySent) || 0);
@@ -1987,7 +1988,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       : 0;
     const videos = Array.isArray(sample.videos) ? sample.videos : [];
     const videosRequired = Math.max(1, Number(sample.videosRequired) || 1);
-    const videosPosted = videos.length;
+    const videosPosted = Math.max(videos.length, Number(sample.videosPosted) || 0);
     const isDone = !cancelled && videosPosted >= videosRequired;
     const videosPending = cancelled ? 0 : Math.max(0, videosRequired - videosPosted);
 
@@ -2007,7 +2008,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
     const isOverdue = !cancelled && !isDone && daysToDeadline !== null && daysToDeadline < 0;
     const isDueSoon = !cancelled && !isDone && daysToDeadline !== null && daysToDeadline >= 0 && daysToDeadline <= dueSoonDays;
-    const isStaleReceived = !cancelled && !isDone && !isOverdue && !isDueSoon && sample.shippingStatus === 'received' && videosPosted === 0 && daysSinceReceived !== null && daysSinceReceived >= staleDays;
+    const isStaleReceived = !cancelled && !isDone && sample.assignmentType !== 'link_only' && sample.shippingStatus === 'received' && videosPosted === 0 && daysSinceReceived !== null && daysSinceReceived >= 5;
     const slowShipDays = Number(db.settings.shippingSlowDays) || 3;
     const isStaleShipping = !cancelled && !isDone && (sample.shippingStatus === 'shipping' || sample.shippingStatus === 'delivering' || sample.shippingStatus === 'pending' || sample.shippingStatus === 'issue') && daysSinceSent !== null && daysSinceSent > slowShipDays;
 
@@ -2161,9 +2162,9 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       case 'received': return '<span class="badge badge-success">Đã giao KOC</span>';
       case 'delivering': return '<span class="badge badge-info">Đang giao tới KOC</span>';
       case 'shipping': return '<span class="badge badge-info">Đang vận chuyển</span>';
-      case 'issue': return '<span class="badge badge-danger">Sự cố giao</span>';
+      case 'issue': return '<span class="badge badge-danger">Giao thất bại / sự cố</span>';
       case 'returned': return '<span class="badge badge-neutral">Hoàn hàng</span>';
-      default: return '<span class="badge badge-neutral">Chờ mã VĐ</span>';
+      default: return '<span class="badge badge-neutral">Chờ gửi hàng</span>';
     }
   }
 
@@ -2352,7 +2353,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       if (!m.needsAttention) continue;
       let group = 'stale_shipping';
       let priorityScore = 10;
-      if (m.isOverdue) { group = 'overdue'; priorityScore = 1000 + Math.abs(m.daysToDeadline); }
+      if (ui.alertGroup === 'stale_received' && m.isStaleReceived) { group = 'stale_received'; priorityScore = 200 + m.daysSinceReceived; }
+      else if (m.isOverdue) { group = 'overdue'; priorityScore = 1000 + Math.abs(m.daysToDeadline); }
       else if (m.isDueSoon) { group = 'due_soon'; priorityScore = 500 - (m.daysToDeadline || 0); }
       else if (m.isStaleReceived) { group = 'stale_received'; priorityScore = 200 + (m.daysSinceReceived || 0); }
       else if (m.isStaleShipping) { group = 'stale_shipping'; priorityScore = 100 + (m.daysSinceSent || 0); }
@@ -2962,7 +2964,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
             <span><b>SP:</b> ${esc(product ? product.name : '—')} (${m.qtyReceived}/${m.qtySent} nhận)</span>
             <span><b>Video:</b> <b class="num">${m.videosPosted}/${m.videosRequired}</b> (thiếu ${m.videosPending})</span>
             <span><b>Hạn:</b> <b class="num">${fmtDate(s.deadline)}</b></span>
-            <span><b>Phụ trách:</b> ${esc(staff ? staff.name : 'Chưa gán')}</span>
+            <span><b>Phụ trách:</b> ${esc(staff ? staff.name : 'Chưa phân công')}</span>
+            <span>${esc(({ contacted: 'Đã liên hệ', promised: 'Hẹn ngày đăng', resolved: 'Đã xử lý' })[s.followUpStatus] || 'Chưa xử lý')}${s.followUpDate ? ' · ' + fmtDate(s.followUpDate) : ''}</span>
             ${s.lastRemindedAt ? `<span style="color:var(--success)">Đã nhắc: ${fmtDateTime(s.lastRemindedAt)}</span>` : '<span style="color:var(--danger)">Chưa nhắc lần nào</span>'}
           </div>
         </div>
@@ -2985,6 +2988,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
   function renderAlertsView() {
     const all = getAlertsList();
+    const reminders = (db.sampleVideoNotices || []).filter(notice => {
+      const sample = getSampleById(notice.link_view);
+      return sample && computeSampleMetrics(sample).isStaleReceived && sample.followUpStatus !== 'resolved';
+    });
     const q = ui.globalSearch.toLowerCase();
     const filtered = all.filter(item => {
       if (ui.alertGroup !== 'all' && item.group !== ui.alertGroup) return false;
@@ -2998,7 +3005,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 
     const cntOverdue = all.filter(a => a.group === 'overdue').length;
     const cntDueSoon = all.filter(a => a.group === 'due_soon').length;
-    const cntStaleRec = all.filter(a => a.group === 'stale_received').length;
+    const cntStaleRec = getScopedSamples().filter(s => computeSampleMetrics(s).isStaleReceived).length;
     const cntStaleShip = all.filter(a => a.group === 'stale_shipping').length;
 
     return `
@@ -3023,6 +3030,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         <button class="btn btn-sm" onclick="openSettingsModal()">${ico('settings', 14)} Chỉnh mẫu tin nhắn &amp; ngưỡng ngày</button>
       </div>
 
+      ${reminders.length ? `<div class="card" style="padding:12px;margin-bottom:12px">
+        <h3>Thông báo nhắc đăng video (${reminders.length})</h3>
+        ${reminders.map(n => `<div style="padding:6px 0">${esc(n.body || n.title)} <button class="btn btn-xs" onclick="openQuickRemindModal('${esc(n.link_view)}')">Xử lý</button></div>`).join('')}
+      </div>` : ''}
       ${filtered.length === 0 ? `
         <div class="card">
           <div class="empty-state">
@@ -3051,7 +3062,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const q = ui.globalSearch.toLowerCase();
     return getScopedSamples().filter(s => {
       const m = computeSampleMetrics(s);
-      if (ui.sampleFilters.shipping && s.shippingStatus !== ui.sampleFilters.shipping) return false;
+      if (s.assignmentType === 'link_only') return false;
+      if (ui.sampleFilters.kocId && s.kocId !== ui.sampleFilters.kocId) return false;
+      if (ui.sampleFilters.video === 'posted' && !m.videosPosted) return false;
+      if (ui.sampleFilters.video === 'missing' && m.videosPosted) return false;
+      if (ui.sampleFilters.video === 'late' && !m.isStaleReceived) return false;
+      if (ui.sampleFilters.shipping && s.shippingStatus !== ui.sampleFilters.shipping &&
+          !(ui.sampleFilters.shipping === 'shipping' && s.shippingStatus === 'delivering')) return false;
       if (ui.sampleFilters.productId && s.productId !== ui.sampleFilters.productId) return false;
       if (ui.sampleFilters.partner) {
         const ps = s.partnerStatus || 'not_added';
@@ -3147,6 +3164,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
             <option value="in_partner" ${ui.sampleFilters.partner === 'in_partner' ? 'selected' : ''}>Đã vào Partner · Chờ check video</option>
             <option value="verified_video" ${ui.sampleFilters.partner === 'verified_video' ? 'selected' : ''}>Đã khớp video trên Partner</option>
           </select>
+          <select class="filter-select" aria-label="Lọc theo KOC" onchange="setSampleFilter('kocId', this.value)">
+            <option value="">Tất cả KOC</option>
+            ${getScopedKocs().filter(isCareKoc).map(k => `<option value="${esc(k.id)}" ${ui.sampleFilters.kocId === k.id ? 'selected' : ''}>${esc(k.name)} ${esc(k.handle || '')}</option>`).join('')}
+          </select>
+          <select class="filter-select" aria-label="Lọc theo video" onchange="setSampleFilter('video', this.value)">
+            <option value="">Mọi tình trạng video</option>
+            <option value="posted" ${ui.sampleFilters.video === 'posted' ? 'selected' : ''}>Đã ghi nhận video</option>
+            <option value="missing" ${ui.sampleFilters.video === 'missing' ? 'selected' : ''}>Chưa ghi nhận video</option>
+            <option value="late" ${ui.sampleFilters.video === 'late' ? 'selected' : ''}>Đã nhận 5 ngày · chưa có video</option>
+          </select>
           <select class="filter-select" onchange="setSampleFilter('productId', this.value)">
             <option value="">Tất cả sản phẩm</option>
             ${db.products.map(p => `<option value="${esc(p.id)}" ${ui.sampleFilters.productId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
@@ -3165,6 +3192,10 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       </div>
 
       <div class="summary-strip">
+        <button class="btn btn-xs" onclick="setSampleFilter('shipping','shipping')">Đang vận chuyển · ${list.filter(s => ['shipping','delivering'].includes(s.shippingStatus)).length}</button>
+        <button class="btn btn-xs" onclick="setSampleFilter('shipping','received')">Đã nhận · ${list.filter(s => s.shippingStatus === 'received').length}</button>
+        <button class="btn btn-xs" onclick="setSampleFilter('video','posted')">Có video · ${list.filter(s => computeSampleMetrics(s).videosPosted > 0).length}</button>
+        <button class="btn btn-xs" onclick="setSampleFilter('video','late')">Quá 5 ngày · ${list.filter(s => computeSampleMetrics(s).isStaleReceived).length}</button>
         <div class="summary-item"><span class="lbl">Số đơn:</span><span class="val num">${list.length}</span></div>
         <div class="summary-item"><span class="lbl">Mẫu gửi:</span><span class="val num">${fmtNum(agg.qtySent)}</span></div>
         <div class="summary-item"><span class="lbl">Đã giao KOC:</span><span class="val num">${fmtNum(agg.qtyReceived)}</span></div>
@@ -3248,7 +3279,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
                         </div>
                         <div class="cell-sub">
                           ${s.trackingCode ? `<span style="cursor:pointer" title="Bấm để copy mã vận đơn" onclick="copyTextQuick('${esc(tcdInfo.line)}','Đã copy ${esc(tcdInfo.line)}!')">VĐ: <b>${esc(s.trackingCode)}</b>${carCode ? ' (' + esc(carCode) + ')' : ''}</span> · ` : ''}
-                          ${s.shippingStatus === 'received' && s.receivedDate ? 'Nhận: ' + fmtDate(s.receivedDate) : 'Gửi: ' + fmtDate(s.sentDate)}
+                          ${s.shippingStatus === 'received' ? (s.receivedDate ? 'Nhận: ' + fmtDate(s.receivedDate) : 'Chưa có ngày nhận xác nhận') : 'Gửi: ' + fmtDate(s.sentDate)}
                         </div>
                         ${s.lastTrackingStatus ? `<div class="cell-sub">${esc(s.lastTrackingStatus)} · ${fmtDate(s.lastTrackingCheckedAt)}</div>` : ''}
                       </td>
@@ -4692,7 +4723,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const stat = getProductStats(p.id);
     const shop = extractShopFromProduct(p) || 'Chưa ghi shop';
     const comm = extractCommFromProduct(p) || '—';
-    const assignedKocs = getScopedKocs().filter(k => Array.isArray(k.assignedProductIds) && k.assignedProductIds.includes(p.id));
+    const assignments = getScopedSamples().filter(s => s.productId === p.id);
+    const byKoc = new Map();
+    assignments.forEach(s => {
+      if (!byKoc.has(s.kocId)) byKoc.set(s.kocId, []);
+      byKoc.get(s.kocId).push(s);
+    });
+    const assignedKocs = getScopedKocs().filter(k => byKoc.has(k.id) || k.assignedProductIds?.includes(p.id));
     const tapUrl = safeUrl(p.tapLink);
     const shopUrl = safeUrl(p.productUrl);
 
@@ -4723,7 +4760,19 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         </div>
         ${assignedKocs.length === 0 ? '<div style="font-size:12.5px;color:var(--text-3)">Chưa gắn KOC nào — bấm "Gắn thêm KOC" để phân bổ sản phẩm này cho danh sách KOC phù hợp.</div>' : `
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            ${assignedKocs.map(k => `<span class="badge badge-primary" style="cursor:pointer" onclick="closeModal();openKocDrawer('${esc(k.id)}')">${esc(k.name)} (${esc(k.handle)})</span>`).join('')}
+            ${assignedKocs.map(k => `<div class="card" style="padding:8px;flex:1 1 245px">
+              <b>${esc(k.name)}</b> <span class="cell-sub">${esc(k.handle || '')}</span>
+              <div class="cell-sub">Phụ trách: ${esc(getStaffById(k.staffId)?.name || 'Chưa phân công')}</div>
+              ${(byKoc.get(k.id) || []).map(s => {
+                const m = computeSampleMetrics(s);
+                const delivery = s.assignmentType === 'link_only' ? '<span class="tag">Gắn link bán</span>' : shippingBadge(s.shippingStatus);
+                return `<div style="margin-top:5px">${delivery} · ${m.videosPosted}/${m.videosRequired} video
+                  ${s.receivedDate ? ' · Nhận ' + fmtDate(s.receivedDate) : ''}
+                  ${m.isStaleReceived ? '<span class="badge badge-warning">Quá 5 ngày chưa có video</span>' : ''}
+                  ${s.assignmentType !== 'link_only' ? `<button class="btn btn-xs" onclick="openSampleModal('${esc(s.id)}')">Mở đơn</button>` : ''}
+                </div>`;
+              }).join('') || '<div class="cell-sub">Chưa gửi mẫu · Chưa có video ghi nhận</div>'}
+            </div>`).join('')}
           </div>
         `}
       </div>
@@ -4747,12 +4796,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       <div style="font-size:13px;color:var(--text-2);margin-bottom:10px">
         Chọn các KOC muốn gắn sản phẩm <b>${esc(p.name)}</b> (Mã: <code>${esc(p.sku)}</code>):
       </div>
+      <input class="form-control" type="search" aria-label="Tìm KOC" placeholder="Tìm theo tên, TikTok ID hoặc username" oninput="filterProductKocChoices(this.value)">
       <form id="assignKocProdForm" onsubmit="saveAssignKocToProduct(event, '${esc(p.id)}')">
         <div style="max-height:320px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;padding:4px">
           ${kocs.map(k => {
             const checked = Array.isArray(k.assignedProductIds) && k.assignedProductIds.includes(p.id);
             return `
-              <label style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;font-size:12.5px">
+              <label data-koc-search="${esc([k.name, k.handle, k.tiktokId, k.tiktokUserId, k.platformId].filter(Boolean).join(' '))}" style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;font-size:12.5px">
                 <input type="checkbox" name="kocIds" value="${esc(k.id)}" ${checked ? 'checked' : ''}>
                 <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(k.name)}</b> <span style="color:var(--text-3)">${esc(k.handle)}</span></span>
               </label>`;
@@ -4761,6 +4811,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       </form>
     `;
     openModal('Gắn sản phẩm với KOC', body, `<button type="button" class="btn" onclick="closeModal()">Hủy</button><button type="submit" form="assignKocProdForm" class="btn btn-primary">Lưu gắn KOC</button>`, true);
+  };
+
+  window.filterProductKocChoices = function(query) {
+    const normalize = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '')
+      .toLowerCase().replace(/đ/g, 'd').replace(/@/g, '').trim();
+    const terms = normalize(query).split(/\s+/).filter(Boolean);
+    document.querySelectorAll('#assignKocProdForm [data-koc-search], #storeAssignKocsForm [data-koc-search]').forEach(row => {
+      const text = normalize(row.dataset.kocSearch);
+      row.style.display = terms.every(term => text.includes(term)) ? 'flex' : 'none';
+    });
   };
 
   window.saveAssignKocToProduct = function(e, productId) {
@@ -4792,12 +4852,17 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const allCats = Array.from(new Set(db.products.map(p => p.category || 'Khác'))).sort();
     const allShops = Array.from(new Set(db.products.map(p => extractShopFromProduct(p)).filter(Boolean))).sort();
 
+    const assignedByProduct = new Map();
+    getScopedSamples().forEach(s => {
+      if (!assignedByProduct.has(s.productId)) assignedByProduct.set(s.productId, new Set());
+      assignedByProduct.get(s.productId).add(s.kocId);
+    });
     const list = db.products.map(p => ({
       product: p,
       stat: getProductStats(p.id),
       shopName: extractShopFromProduct(p),
       commLabel: extractCommFromProduct(p),
-      assignedCount: db.kocs.filter(k => Array.isArray(k.assignedProductIds) && k.assignedProductIds.includes(p.id)).length
+      assignedCount: new Set([...db.kocs.filter(k => k.assignedProductIds?.includes(p.id)).map(k => k.id), ...(assignedByProduct.get(p.id) || [])]).size
     })).filter(({ product, shopName }) => {
       if (prodFilters.category && (product.category || 'Khác') !== prodFilters.category) return false;
       if (prodFilters.shop && shopName !== prodFilters.shop) return false;
@@ -5140,7 +5205,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const autoLinkSource = s ? (s.linkSource || (autoTapLink ? 'tap' : 'tiktok_shop')) : (autoTapLink ? 'tap' : 'tiktok_shop');
     const autoTapComm = s ? (s.tapCommPct || (selProd && selProd.tapCommPct) || '') : ((selProd && selProd.tapCommPct) || '');
     const defaultPartnerStatus = s ? (s.partnerStatus || 'not_added') : (autoPid ? 'in_partner' : 'not_added');
-    const selCarrier = s ? (s.carrier || detectCarrierFromCode(s.trackingCode) || 'SPX') : 'SPX';
+    const selCarrier = s ? (s.carrier || detectCarrierFromCode(s.trackingCode) || 'OTHER') : 'OTHER';
 
     const nextNum = db.samples.length + 1;
     const defaultCode = `M-${new Date().getFullYear()}-${String(nextNum).padStart(3, '0')}`;
@@ -5175,8 +5240,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">3. Mã vận đơn <span class="req">*</span></label>
-          <input class="form-control" name="trackingCode" required placeholder="VD: SPX991234, GHN883421..." value="${esc(s ? s.trackingCode : '')}" oninput="onTrackingCodeInput(this.value)">
+          <label class="form-label">3. Mã vận đơn (bổ sung khi có)</label>
+          <input class="form-control" name="trackingCode" placeholder="VD: SPX991234, GHN883421..." value="${esc(s ? s.trackingCode : '')}" oninput="onTrackingCodeInput(this.value)">
         </div>
         <div class="form-group full">
           <div id="sampleTapRuleWarn" style="display:none;padding:8px 10px;border-radius:8px;background:var(--danger-soft);color:var(--danger);font-size:12px;font-weight:600">
@@ -5325,7 +5390,6 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     if (!form) return;
     if (status === 'received') {
       if (!Number(form.qtyReceived.value)) form.qtyReceived.value = form.qtySent.value || 1;
-      if (!form.receivedDate.value) form.receivedDate.value = todayStr();
     } else if (status === 'pending' || status === 'shipping' || status === 'delivering') {
       form.qtyReceived.value = 0;
     }
@@ -5336,6 +5400,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const f = e.target;
     const qtySent = Math.max(1, Number(f.qtySent.value) || 1);
     const shippingStatus = f.shippingStatus.value;
+    const staffId = f.staffId.value || getKocById(f.kocId.value)?.staffId || '';
     const qtyReceived = shippingStatus === 'received'
       ? Math.max(0, Number(f.qtyReceived.value) || qtySent)
       : 0;
@@ -5343,6 +5408,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const trackingCode = f.trackingCode.value.trim();
     const proofImageUrl = f.proofImageUrl ? f.proofImageUrl.value.trim() : '';
     const carrier = f.carrier ? f.carrier.value : detectCarrierFromCode(trackingCode);
+    const current = sampleId ? getSampleById(sampleId) : null;
+    if (trackingCode && (current?.trackingCode !== trackingCode || current?.carrier !== carrier || current?.kocId !== f.kocId.value)) {
+      const normalCode = value => cleanTrackingCode(value || '');
+      const shared = db.samples.filter(row => row.id !== sampleId && row.carrier === carrier && normalCode(row.trackingCode) === normalCode(trackingCode));
+      if (shared.some(row => row.kocId !== f.kocId.value)) {
+        showToast('Mã vận đơn này đã gắn với KOC khác. Hãy kiểm tra lại mã và người nhận.', 'warning');
+        return;
+      }
+      if (shared.length && !confirm('Mã đã có trên một đơn khác của KOC này. Xác nhận các sản phẩm gửi chung một kiện?')) return;
+    }
     const sourceType = f.sourceType ? f.sourceType.value : 'external';
     const stockProduct = !sampleId && sourceType === 'internal' ? getProductById(f.productId.value) : null;
     if (!sampleId && sourceType === 'internal' && (!stockProduct || Number(stockProduct.stock) < qtySent)) {
@@ -5367,21 +5442,27 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       s.sourceType = sourceType;
       s.kocId = f.kocId.value;
       s.productId = f.productId.value;
-      s.staffId = f.staffId.value;
+      s.staffId = staffId;
+      s.ownerId = staffId;
       s.tiktokProductId = tiktokProductId;
       s.partnerStatus = partnerStatus;
       s.linkSource = linkSource;
       s.tapLink = tapLink;
       s.tapCommPct = tapCommPct;
-      s.carrier = carrier;
       s.qtySent = qtySent;
       s.qtyReceived = qtyReceived;
       s.shippingStatus = shippingStatus;
       s.cancelled = shippingStatus === 'returned';
       s.sentDate = f.sentDate.value;
-      s.receivedDate = shippingStatus === 'received' ? (f.receivedDate.value || todayStr()) : f.receivedDate.value;
+      s.receivedDate = shippingStatus === 'received' ? f.receivedDate.value : f.receivedDate.value;
       s.deadline = f.deadline.value;
       s.videosRequired = Math.max(1, Number(f.videosRequired.value) || 1);
+      if (s.trackingCode !== trackingCode || s.carrier !== carrier) {
+        s.lastTrackingStatus = '';
+        s.lastTrackingCheckedAt = '';
+        s.trackingAlert = '';
+      }
+      s.carrier = carrier;
       s.trackingCode = trackingCode;
       s.proofImageUrl = proofImageUrl;
       s.note = f.note.value.trim();
@@ -5395,7 +5476,8 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         sourceType,
         kocId: f.kocId.value,
         productId: f.productId.value,
-        staffId: f.staffId.value,
+        staffId,
+        ownerId: staffId,
         tiktokProductId,
         partnerStatus,
         linkSource,
@@ -5407,7 +5489,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
         shippingStatus,
         cancelled: shippingStatus === 'returned',
         sentDate: f.sentDate.value,
-        receivedDate: shippingStatus === 'received' ? (f.receivedDate.value || todayStr()) : '',
+        receivedDate: shippingStatus === 'received' ? f.receivedDate.value : '',
         deadline: f.deadline.value,
         videosRequired: Math.max(1, Number(f.videosRequired.value) || 1),
         videos: [],
@@ -5552,6 +5634,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
       note: f.note.value.trim()
     });
     s.updatedAt = new Date().toISOString();
+    s.videosPosted = s.videos.length;
     const m = computeSampleMetrics(s);
     if (m.isDone) {
       db.careLogs.unshift({
@@ -5575,6 +5658,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     const s = getSampleById(sampleId);
     if (!s) return;
     s.videos = (s.videos || []).filter(v => v.id !== videoId);
+    s.videosPosted = s.videos.length;
     s.updatedAt = new Date().toISOString();
     saveDB();
     renderApp();
@@ -5646,6 +5730,12 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </select>
         </div>
         <div class="form-group full">
+          <label class="form-label">Trạng thái xử lý</label>
+          <select class="form-control" name="followUpStatus">
+            ${Object.entries({ open: 'Chưa xử lý', contacted: 'Đã liên hệ', promised: 'Hẹn ngày đăng', resolved: 'Đã xử lý' }).map(([key,label]) => `<option value="${key}" ${(s.followUpStatus || 'contacted') === key ? 'selected' : ''}>${label}</option>`).join('')}
+          </select>
+          <label class="form-label">Ngày hẹn đăng</label>
+          <input class="form-control" type="date" name="followUpDate" value="${esc(s.followUpDate || '')}">
           <label class="form-label">Ghi chú kết quả nhắc nhở</label>
           <textarea class="form-control" name="content" required>Đã nhắn nhắc KOC về hạn lên video (${fmtDate(s.deadline)}). KOC phản hồi: ...</textarea>
         </div>
@@ -5669,6 +5759,13 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     if (!s) return;
     const f = e.target;
     const now = new Date().toISOString();
+    if (f.followUpStatus.value === 'promised' && !f.followUpDate.value) {
+      showToast('Chọn ngày hẹn đăng video.', 'warning');
+      return;
+    }
+    s.followUpStatus = f.followUpStatus.value;
+    s.followUpDate = f.followUpStatus.value === 'promised' ? f.followUpDate.value : '';
+    s.followUpNote = f.content.value.trim();
     s.lastRemindedAt = now;
     s.updatedAt = now;
     db.careLogs.unshift({

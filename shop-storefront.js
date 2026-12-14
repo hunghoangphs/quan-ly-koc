@@ -571,9 +571,10 @@ Hãy viết ngắn gọn, thực chiến:
         </div>
         <div class="form-group full">
           <label class="form-label">Chọn 1 hoặc nhiều KOC đang chăm sóc (Đã xếp hạng độ khớp 4 trọng số 40/30/20/10) <span class="req">*</span></label>
+          <input type="search" class="form-control" aria-label="Tìm KOC" placeholder="Tên, TikTok ID hoặc username" oninput="filterProductKocChoices(this.value)">
           <div style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:6px">
             ${ranked.map(r => `
-              <label style="display:flex;align-items:center;gap:9px;padding:7px 8px;border-bottom:1px solid var(--border);cursor:pointer;font-size:12.5px">
+              <label data-koc-search="${esc([r.koc.name,r.koc.handle,r.koc.tiktokId,r.koc.tiktokUserId].filter(Boolean).join(' '))}" style="display:flex;align-items:center;gap:9px;padding:7px 8px;border-bottom:1px solid var(--border);cursor:pointer;font-size:12.5px">
                 <input type="checkbox" class="store-assign-koc-chk" value="${esc(r.koc.id)}" ${preselectKocId === r.koc.id ? 'checked' : ''} style="width:16px;height:16px;accent-color:#dc2626">
                 <div style="flex:1;min-width:0">
                   <div style="font-weight:700">${esc(r.koc.name)} <span style="font-weight:500;color:var(--text-3)">${esc(r.koc.handle)}</span></div>
@@ -600,18 +601,25 @@ Hãy viết ngắn gọn, thực chiến:
       if (typeof window.showToast === 'function') window.showToast('Hãy tích chọn ít nhất 1 KOC!', 'warning');
       return;
     }
-    saveItemToVault(it, it.statusBucket === 'stop' ? 'test' : it.statusBucket);
     const f = e.target;
     const assignType = f.assignmentType.value === 'physical_sample' ? 'physical_sample' : 'link_only';
-    const staffId = f.staffId.value || '';
+    const defaultStaffId = f.staffId.value || '';
     const videosReq = Math.max(1, Number(f.videosRequired.value || 1));
     const trackingCode = f.trackingCode.value.trim();
+    if (assignType === 'physical_sample' && trackingCode && kocIds.length > 1) {
+      window.showToast('Chọn một KOC khi nhập mã vận đơn hoặc thêm mã riêng sau khi tạo các đơn.', 'warning');
+      return;
+    }
+    const product = saveItemToVault(it, it.statusBucket === 'stop' ? 'test' : it.statusBucket);
+    if (!product) return;
     const now = new Date().toISOString();
-    const today = now.slice(0, 10);
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(now));
     const sess = (() => { try { return JSON.parse(localStorage.getItem('phs_koc_session_v1') || 'null'); } catch (_) { return null; } })();
 
     let overQuotaCnt = 0;
     kocIds.forEach(kid => {
+      const koc = window.db.kocs.find(row => row.id === kid);
+      const staffId = defaultStaffId || koc?.staffId || '';
       const weekAgo = Date.now() - 7 * 86400000;
       const recentPhys = (window.db.samples || []).filter(s => s.kocId === kid && s.assignmentType !== 'link_only' && s.createdAt && new Date(s.createdAt).getTime() >= weekAgo).length;
       const needsApproval = assignType === 'physical_sample' && recentPhys >= 3;
@@ -619,7 +627,7 @@ Hãy viết ngắn gọn, thực chiến:
       window.db.samples.unshift({
         id: 'smp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
         kocId: kid,
-        productId: it.id,
+        productId: product.id,
         productName: it.name,
         imageUrl: it.imageUrl,
         assignmentType: assignType,
@@ -633,7 +641,7 @@ Hãy viết ngắn gọn, thực chiến:
         videosPosted: 0,
         videos: [],
         qty: assignType === 'link_only' ? 0 : 1,
-        sentDate: today,
+        sentDate: assignType === 'physical_sample' && trackingCode ? today : '',
         orders: 0,
         gmv: 0,
         commission: 0,

@@ -393,6 +393,7 @@
       growth: pc.growth || { prevGmv: Number(pc.gmv || 0), gmv: Number(pc.gmv || 0), liveGmv: Number(pc.liveGmv || 0), itemsSold: Number(pc.itemsSold || 0) },
       topVideos: Array.isArray(row.top_videos) ? row.top_videos : [],
       growthHistory: Array.isArray(row.growth_history) ? row.growth_history : [],
+      assignedProductIds: Array.isArray(row.extra?.assignedProductIds) ? row.extra.assignedProductIds : undefined,
       bio: (row.extra && row.extra.bio) || '',
       note: row.note || '',
       createdAt: row.created_at,
@@ -541,6 +542,9 @@
       lastTrackingStatus: extra.lastTrackingStatus || '',
       lastTrackingCheckedAt: extra.lastTrackingCheckedAt || '',
       trackingAlert: extra.trackingAlert || '',
+      followUpStatus: extra.followUpStatus || 'open',
+      followUpDate: extra.followUpDate || '',
+      followUpNote: extra.followUpNote || '',
       sentDate: (row.extra && row.extra.sentDate) || (row.shipped_at ? String(row.shipped_at).slice(0, 10) : String(row.created_at || '').slice(0, 10)),
       orders: Number(row.orders_count || 0),
       gmv: Number(row.gmv || 0),
@@ -649,14 +653,23 @@
       paths.push('/rest/v1/kocs_net_directory?select=*&order=updated_at.desc&limit=1000');
     }
 
-    const results = await Promise.all(paths.map(path => sbFetch(path, { overrideToken: token })));
+    const notificationPath = '/rest/v1/notifications?select=id,title,body,link_view&category=eq.sample_video_5d&is_read=eq.false&order=created_at.desc&limit=100';
+    const [results, notices] = await Promise.all([
+      Promise.all(paths.map(path => sbFetch(path, { overrideToken: token }))),
+      sbFetch(notificationPath, { overrideToken: token }).catch(() => null)
+    ]);
     if (localChangeVersion !== versionBeforePull || hasPendingPush) {
       throw new Error('Có thay đổi mới đang chờ lưu. Hãy thử đồng bộ lại.');
     }
     const [kocsRows, prodRows, contractRows, feeRows, assignRows, orderRows, teamRows, profRows, netDirRows] = results;
 
     if (typeof window.db === 'object' && window.db) {
-      const mappedKocs = (kocsRows || []).map(mapKocFromSb);
+      const localAssignments = new Map(window.db.kocs.map(k => [k.id, k.assignedProductIds]));
+      const mappedKocs = (kocsRows || []).map(row => {
+        const koc = mapKocFromSb(row);
+        koc.assignedProductIds ??= localAssignments.get(koc.id) || [];
+        return koc;
+      });
       if (Array.isArray(netDirRows) && netDirRows.length) {
         const seen = new Set(mappedKocs.map(k => k.id));
         netDirRows.forEach(r => { if (!seen.has(r.id)) mappedKocs.push(mapKocFromSb(r)); });
@@ -668,6 +681,7 @@
       window.db.samples = (assignRows || []).map(mapAssignFromSb);
       window.db.affiliateOrders = (orderRows || []).map(mapOrderFromSb);
       window.db.teams = teamRows || [];
+      window.db.sampleVideoNotices = Array.isArray(notices) ? notices : [];
       window.db.supabaseProfiles = profRows || [];
       window.db.staff = (profRows || [])
         .filter(p => p.status === 'approved')
@@ -736,7 +750,7 @@
       part_compass: pc,
       top_videos: Array.isArray(k.topVideos) ? k.topVideos : [],
       growth_history: Array.isArray(k.growthHistory) ? k.growthHistory : [],
-      extra: { bio: k.bio || '' },
+      extra: { bio: k.bio || '', assignedProductIds: Array.isArray(k.assignedProductIds) ? k.assignedProductIds : [] },
       note: k.note || ''
     };
   }
@@ -819,7 +833,7 @@
 
   function toSbAssign(s, prof) {
     const rawTeam = s.teamId || (prof ? prof.team_id : null);
-    const rawOwner = s.ownerId || (isValidUuid(s.staffId) ? s.staffId : null) || (prof ? prof.id : null);
+    const rawOwner = (isValidUuid(s.staffId) ? s.staffId : null) || s.ownerId || (prof ? prof.id : null);
     return {
       id: String(s.id),
       koc_id: String(s.kocId),
@@ -835,7 +849,7 @@
       carrier: s.carrier || '',
       shipping_status: s.shippingStatus || s.status || 'pending',
       videos_required: Number(s.videosRequired || 1) || 1,
-      videos_posted: Number(s.videosPosted ?? s.videos?.length ?? 0) || 0,
+      videos_posted: Array.isArray(s.videos) && s.videos.length ? s.videos.length : Number(s.videosPosted || 0),
       orders_count: Number(s.orders || 0) || 0,
       gmv: Number(s.gmv || 0) || 0,
       commission: Number(s.commission || 0) || 0,
@@ -860,7 +874,10 @@
         lastRemindedAt: s.lastRemindedAt || '',
         lastTrackingStatus: s.lastTrackingStatus || '',
         lastTrackingCheckedAt: s.lastTrackingCheckedAt || '',
-        trackingAlert: s.trackingAlert || ''
+        trackingAlert: s.trackingAlert || '',
+        followUpStatus: s.followUpStatus || 'open',
+        followUpDate: s.followUpDate || '',
+        followUpNote: s.followUpNote || ''
       },
       note: s.note || ''
     };
