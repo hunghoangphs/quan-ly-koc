@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trang Trần">
-<meta name="koc-app-release" content="20261214.03">
+<meta name="koc-app-release" content="20261217.01">
 <link rel="manifest" href="./manifest.webmanifest?v=2">
 <link rel="apple-touch-icon" href="./icon-192.png?v=2">
 <link rel="icon" type="image/png" href="./icon-192.png?v=2">
@@ -1588,7 +1588,7 @@ textarea.form-control { resize: vertical; min-height: 76px; }
 <!-- Toasts -->
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="./supabase-bridge.js?v=11"></script>
+<script src="./supabase-bridge.js?v=12"></script>
 <script src="./koc-discovery.js?v=2"></script>
 <script src="./shop-storefront.js?v=6"></script>
 <script>
@@ -2986,8 +2986,30 @@ textarea.form-control { resize: vertical; min-height: 76px; }
     `;
   }
 
+  window.dismissTrackingNotice = async function(id, button) {
+    button.disabled = true;
+    try {
+      await window.PHS_SB.dismissTrackingNotice(id);
+      db.trackingNotices = (db.trackingNotices || []).filter(n => n.id !== id);
+      renderApp();
+    } catch (error) {
+      button.disabled = false;
+      showToast(error.message || 'Chưa lưu được trạng thái đã xem.', 'warning');
+    }
+  };
+
+  window.openTrackingNotice = function(id) {
+    const notice = (db.trackingNotices || []).find(n => n.id === id);
+    if (!notice) return;
+    const [type, recordId] = notice.link_view.split(':', 2);
+    if (type === 'sample' && getSampleById(recordId)) openSampleModal(recordId);
+    else if (type === 'contract' && db.contracts.some(c => c.id === recordId)) openContractModal(recordId);
+    else showToast('Hồ sơ vận đơn chưa có trong phạm vi dữ liệu hiện tại.', 'info');
+  };
+
   function renderAlertsView() {
     const all = getAlertsList();
+    const trackingNotices = db.trackingNotices || [];
     const reminders = (db.sampleVideoNotices || []).filter(notice => {
       const sample = getSampleById(notice.link_view);
       return sample && computeSampleMetrics(sample).isStaleReceived && sample.followUpStatus !== 'resolved';
@@ -3028,6 +3050,16 @@ textarea.form-control { resize: vertical; min-height: 76px; }
           </button>
         </div>
         <button class="btn btn-sm" onclick="openSettingsModal()">${ico('settings', 14)} Chỉnh mẫu tin nhắn &amp; ngưỡng ngày</button>
+      </div>
+
+      <div class="card" style="padding:12px;margin-bottom:12px">
+        <h3>Cảnh báo vận đơn (${trackingNotices.length})</h3>
+        ${trackingNotices.length ? trackingNotices.map(n => `<div style="padding:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="badge ${n.severity === 'danger' ? 'badge-danger' : 'badge-info'}">${esc(n.title)}</span>
+          <span>${esc(n.body)}</span> <span class="cell-sub">${fmtDateTime(n.created_at)}</span>
+          <button class="btn btn-xs" onclick="openTrackingNotice('${esc(n.id)}')">Mở hồ sơ</button>
+          <button class="btn btn-xs" onclick="dismissTrackingNotice('${esc(n.id)}',this)">Đã xem</button>
+        </div>`).join('') : '<div class="cell-sub">Chưa có cảnh báo vận đơn chưa xem.</div>'}
       </div>
 
       ${reminders.length ? `<div class="card" style="padding:12px;margin-bottom:12px">

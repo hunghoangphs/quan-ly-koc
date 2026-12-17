@@ -653,7 +653,7 @@
       paths.push('/rest/v1/kocs_net_directory?select=*&order=updated_at.desc&limit=1000');
     }
 
-    const notificationPath = '/rest/v1/notifications?select=id,title,body,link_view&category=eq.sample_video_5d&is_read=eq.false&order=created_at.desc&limit=100';
+    const notificationPath = '/rest/v1/notifications?select=id,title,body,link_view,category,severity,created_at&category=in.(sample_video_5d,tracking_17track)&is_read=eq.false&order=created_at.desc&limit=100';
     const [results, notices] = await Promise.all([
       Promise.all(paths.map(path => sbFetch(path, { overrideToken: token }))),
       sbFetch(notificationPath, { overrideToken: token }).catch(() => null)
@@ -681,7 +681,8 @@
       window.db.samples = (assignRows || []).map(mapAssignFromSb);
       window.db.affiliateOrders = (orderRows || []).map(mapOrderFromSb);
       window.db.teams = teamRows || [];
-      window.db.sampleVideoNotices = Array.isArray(notices) ? notices : [];
+      window.db.sampleVideoNotices = (notices || []).filter(n => n.category === 'sample_video_5d');
+      window.db.trackingNotices = (notices || []).filter(n => n.category === 'tracking_17track');
       window.db.supabaseProfiles = profRows || [];
       window.db.staff = (profRows || [])
         .filter(p => p.status === 'approved')
@@ -1467,6 +1468,13 @@
     completePasswordReset,
     fetchMyProfile,
     pullAllFromSupabase,
+    async dismissTrackingNotice(id) {
+      if (!isValidUuid(id)) throw new Error('Thông báo không hợp lệ.');
+      const rows = await sbFetch('/rest/v1/notifications?id=eq.' + id + '&category=eq.tracking_17track&select=id', {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { is_read: true }
+      });
+      if (!rows?.length) throw new Error('Không cập nhật được thông báo.');
+    },
     getLastSyncAt: () => lastSyncAt,
     hasPendingChanges: () => hasPendingPush || Boolean(pushInFlight),
     schedulePush,
